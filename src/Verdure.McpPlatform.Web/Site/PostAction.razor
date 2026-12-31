@@ -1,0 +1,20 @@
+@inherits HubPage
+<form method="post" action="/actions/@Operation" class="inline">
+    <AntiforgeryToken />
+    <input type="hidden" name="id" value="@Id" />
+    <input type="hidden" name="back" value="@Current" />
+    @if (Confirm)
+    {
+        <details>
+            <summary class="danger">@Text</summary>
+            <button class="danger">@T("确认","Confirm") @Text</button>
+        </details>
+    }
+    else { <button>@Text</button> }
+</form>
+@code {
+    [Parameter, EditorRequired] public string Operation { get; set; } = "";
+    [Parameter] public string? Id { get; set; }
+    [Parameter, EditorRequired] public string Text { get; set; } = "";
+    [Parameter] public bool Confirm { get; set; }
+}

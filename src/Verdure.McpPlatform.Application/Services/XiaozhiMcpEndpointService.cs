@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging;
 using Verdure.McpPlatform.Contracts.DTOs;
 using Verdure.McpPlatform.Contracts.Models;
 using Verdure.McpPlatform.Contracts.Requests;
@@ -99,10 +99,15 @@ public class XiaozhiMcpEndpointService : IXiaozhiMcpEndpointService
             throw new UnauthorizedAccessException($"Server {id} not found or access denied");
         }
 
-        // For Tuya connections, preserve the existing secret if the update doesn't provide a new one
-        var tuyaSecret = string.IsNullOrWhiteSpace(request.TuyaAccessSecret)
-            ? server.TuyaAccessSecret
-            : request.TuyaAccessSecret;
+        // Never forward saved credentials to a changed device or identity.
+        var tuyaSecret = request.ConnectionType == "tuya" ? request.TuyaAccessSecret : null;
+        if (request.ConnectionType == "tuya" && string.IsNullOrWhiteSpace(tuyaSecret))
+        {
+            if (server.ConnectionType != "tuya" || server.Address != request.Address ||
+                server.TuyaAccessId != request.TuyaAccessId)
+                throw new ArgumentException("Re-enter the device credential when changing endpoints.");
+            tuyaSecret = server.TuyaAccessSecret;
+        }
 
         server.UpdateInfo(request.Name, request.Address, request.Description,
             request.ConnectionType, request.TuyaAccessId, tuyaSecret);
@@ -185,7 +190,7 @@ public class XiaozhiMcpEndpointService : IXiaozhiMcpEndpointService
             UpdatedAt = server.UpdatedAt,
             LastConnectedAt = server.LastConnectedAt,
             LastDisconnectedAt = server.LastDisconnectedAt,
-            ServiceBindings = await MapBindingsToDtoAsync(server.ServiceBindings, server.Name),
+            ServiceBindings = await MapBindingsToDtoAsync(server.ServiceBindings, server.Name, server.UserId),
             ConnectionType = server.ConnectionType,
             TuyaAccessId = server.TuyaAccessId,
         };
@@ -193,10 +198,10 @@ public class XiaozhiMcpEndpointService : IXiaozhiMcpEndpointService
 
     private async Task<List<McpServiceBindingDto>> MapBindingsToDtoAsync(
         IReadOnlyCollection<McpServiceBinding> bindings, 
-        string connectionName)
+        string connectionName, string ownerId)
     {
         var dtos = new List<McpServiceBindingDto>();
-        foreach (var binding in bindings)
+        foreach (var binding in bindings.Where(b => b.UserId == ownerId))
         {
             var config = await _configRepository.GetByIdAsync(binding.McpServiceConfigId);
             dtos.Add(new McpServiceBindingDto
@@ -205,7 +210,7 @@ public class XiaozhiMcpEndpointService : IXiaozhiMcpEndpointService
                 XiaozhiMcpEndpointId = binding.XiaozhiMcpEndpointId,
                 ConnectionName = connectionName,
                 McpServiceConfigId = binding.McpServiceConfigId,
-                ServiceName = config?.Name ?? string.Empty,
+                ServiceName = config != null && (config.IsPublic || config.UserId == ownerId) ? config.Name : string.Empty,
                 Description = binding.Description,
                 IsActive = binding.IsActive,
                 SelectedToolNames = binding.SelectedToolNames.ToList(),

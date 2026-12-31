@@ -1,4 +1,4 @@
-﻿using Verdure.McpPlatform.Api.Services.ConnectionState;
+using Verdure.McpPlatform.Api.Services.ConnectionState;
 using Verdure.McpPlatform.Api.Services.WebSocket;
 using Verdure.McpPlatform.Domain.AggregatesModel.XiaozhiMcpEndpointAggregate;
 
@@ -96,6 +96,7 @@ public class ConnectionMonitorHostedService : BackgroundService
 
             foreach (var server in enabledServers)
             {
+                if (sessionManager.IsCoolingDown(server.Id)) continue;
                 try
                 {
                     // Check if server is already connected by any instance
@@ -219,6 +220,7 @@ public class ConnectionMonitorHostedService : BackgroundService
 
         foreach (var disconnectedState in disconnectedStates)
         {
+            if (sessionManager.IsCoolingDown(disconnectedState.ServerId)) continue;
             try
             {
                 // Check if enough time has passed since last disconnect (cooldown)
@@ -317,6 +319,7 @@ public class ConnectionMonitorHostedService : BackgroundService
 
                 foreach (var server in missingServers)
                 {
+                    if (sessionManager.IsCoolingDown(server.Id)) continue;
                     try
                     {
                         _logger.LogInformation(
@@ -385,6 +388,12 @@ public class ConnectionMonitorHostedService : BackgroundService
                 }
                 else
                 {
+                    // A rejected handshake already marked this session failed. Release it for manual retry.
+                    if (sessionManager.IsCoolingDown(session.Key))
+                    {
+                        await sessionManager.StopSessionAsync(session.Key);
+                        continue;
+                    }
                     // ✅ Connection is not healthy, update status to Disconnected
                     _logger.LogWarning(
                         "Detected disconnected session for server {ServerId} in local heartbeat check",

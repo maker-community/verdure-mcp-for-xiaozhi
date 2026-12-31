@@ -1,0 +1,58 @@
+@page "/"
+@inherits HubPage
+<PageTitle>@T("绿荫枢纽 · 小智 MCP 中转平台","Verdure Hub · Verdure MCP Platform")</PageTitle>
+<HeadContent><meta name="description" content="@T("把小智、涂鸦设备连接到 MCP 工具，按设备选择可以调用的能力。","Connect Xiaozhi and Tuya devices to the MCP tools you choose.")" /></HeadContent>
+<section class="hero">
+    <div class="wrap">
+        <div class="intro">
+            <span class="eyebrow">Verdure MCP Platform</span>
+            <h1>@T("让 AI 设备","Connect your AI")<br />@T("用上你的工具","to your tools")<span>.</span></h1>
+            <p>@T("从小智到涂鸦，为每个连接挑选合适的 MCP 工具。统一管理服务、配置权限，随时查看连接状态。","Choose MCP tools for each Xiaozhi and Tuya connection. Manage services, permissions and device status in one place.")</p>
+            <div class="actions">
+                <a class="btn primary" href="@(SignedIn ? "/dashboard" : "/login")">@(SignedIn ? T("进入控制台","Dashboard") : T("登录并开始","Get started")) ↗</a>
+                <a class="btn" href="@Repo">GitHub ↗</a>
+            </div>
+        </div>
+        <img class="hub-art" src="@Assets["brand/hub.webp"]" width="740" height="592"
+             fetchpriority="high" alt="@T("绿荫枢纽连接开发板、AI 音箱、天气服务与智能家居","Verdure Hub links a development board and AI speaker to weather and smart home tools")" />
+    </div>
+</section>
+<section class="wrap band" id="features">
+    <div class="eyebrow">01 / @T("核心特性","Features")</div>
+    <h2>@T("一个平台，管理多种连接","One place for every connection")</h2>
+    <div class="grid">
+        <article><b>01</b><h3>@T("设备分组管理","Personal workspace")</h3><p>@T("在自己的账号下管理连接、服务和绑定，各用户的配置彼此隔离。","Keep connections, services and bindings in your own account.")</p></article>
+        <article><b>02</b><h3>@T("按需绑定工具","Choose each tool")</h3><p>@T("添加私有服务或选择公开服务，逐项决定设备可以使用哪些工具。","Select individual tools from private services or the shared catalog.")</p></article>
+        <article><b>03</b><h3>@T("后台持续连接","Background connections")</h3><p>@T("平台在后台维护设备会话和心跳。关闭浏览器后仍可使用。","The server handles device sessions and heartbeats, even after you close the browser.")</p></article>
+    </div>
+</section>
+<section id="supported-connections" class="tint"><div class="wrap band">
+    <div class="eyebrow">02 / @T("支持的连接","Connections")</div>
+    <h2>@T("从你的设备开始","Start with your device")</h2>
+    <div class="grid two">
+        <article><h3>@T("小智 AI","Xiaozhi AI")</h3><p>@T("添加小智控制台提供的 MCP 接入地址，再把服务工具绑定到这个连接。","Add your MCP endpoint from the Xiaozhi console and bind the tools you need.")</p></article>
+        <article><h3>@T("涂鸦智能","Tuya Smart")</h3><p>@T("配置涂鸦端点与访问凭据，按场景选择智能家居工具。","Configure the Tuya endpoint and credentials, then select your smart home tools.")</p></article>
+    </div>
+</div></section>
+<section id="architecture" class="wrap band">
+    <div class="eyebrow">03 / @T("技术架构","Architecture")</div>
+    <h2>@T("从设备请求到工具调用","From a device request to a tool call")</h2>
+    <ol class="flow"><li>WebSocket</li><li>Verdure Hub</li><li>MCP · HTTP / SSE</li></ol>
+    <p>@T("设备通过 WebSocket 接入。中转服务根据绑定选择 MCP 服务，转发请求并将工具结果送回设备。","Devices connect over WebSocket. The hub routes requests to the bound MCP service and returns each result to the device.")</p>
+</section>
+<section id="community" class="tint"><div class="wrap band">
+    <div class="eyebrow">04 / @T("社区","Community")</div>
+    <h2>@T("加入创客社区","Meet the maker community")</h2>
+    <p>@T("想找个地方做项目？到绿荫创客驿站，发现身边的创客空间。","Looking for a place to build? Discover nearby makerspaces on Verdure Maker Station.")</p>
+    <div class="actions"><a class="btn primary" href="https://station.verdure-hiro.cn/">@T("逛逛创客驿站","Explore Maker Station") ↗</a><a class="btn" href="https://github.com/maker-community">GitHub ↗</a><a class="btn" href="https://space.bilibili.com/25228512">Bilibili ↗</a><a class="btn" href="@Repo">@T("项目源码","Source code") ↗</a><details><summary>@T("QQ 交流群","QQ group")</summary>1023487000</details></div>
+</div></section>
+<section class="wrap band">
+    <div class="eyebrow">05 / @T("快速接入","Quick start")</div>
+    <h2>@T("四步完成接入","Get connected in four steps")</h2>
+    <ol class="steps">
+        <li><a href="@(SignedIn ? "/dashboard" : "/login")">@T("登录账号","Sign in")</a><small>@T("使用统一账号进入控制台","Open your workspace with single sign-on")</small></li>
+        <li><a href="/connections/create">@T("添加设备连接","Add a connection")</a><small>@T("配置小智或涂鸦端点","Configure Xiaozhi or Tuya")</small></li>
+        <li><a href="/mcp-services">@T("选择 MCP 服务","Choose a service")</a><small>@T("创建私有服务或浏览公开目录","Create a service or browse the catalog")</small></li>
+        <li><a href="/service-bindings/create">@T("绑定所需工具","Bind your tools")</a><small>@T("按设备勾选可用工具","Select tools for each device")</small></li>
+    </ol>
+</section>

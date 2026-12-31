@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using System.Net;
@@ -64,16 +64,15 @@ public class McpClientService : IMcpClientService
     public async Task<IEnumerable<McpToolInfo>> GetToolsAsync(McpServiceConfig config)
     {
         _logger.LogInformation(
-            "Connecting to MCP service {ServiceName} at {Endpoint} using protocol {Protocol}",
+            "Connecting to MCP service {ServiceName} using protocol {Protocol}",
             config.Name,
-            config.Endpoint,
             config.Protocol);
 
         return config.Protocol?.ToLowerInvariant() switch
         {
             "stdio" => await GetToolsViaStdioAsync(config),
             "streamable-http" or "http" => await GetToolsViaHttpAsync(config),
-            "sse" => await GetToolsViaSseAsync(config),
+            "sse" => await GetToolsViaHttpAsync(config),
             _ => throw new InvalidOperationException(
                 $"Unknown protocol: {config.Protocol}. Supported protocols: stdio, streamable-http, sse")
         };
@@ -111,9 +110,8 @@ public class McpClientService : IMcpClientService
         }
 
         _logger.LogDebug(
-            "Creating MCP client for service {ServiceName} at {Endpoint} with authentication: {AuthType}",
+            "Creating MCP client for service {ServiceName} with authentication: {AuthType}",
             name,
-            endpoint,
             authenticationType ?? "none");
 
         // Build transport options with authentication
@@ -363,21 +361,6 @@ public class McpClientService : IMcpClientService
                 await client.DisposeAsync();
             }
         }
-    }
-
-    private async Task<IEnumerable<McpToolInfo>> GetToolsViaSseAsync(McpServiceConfig config)
-    {
-        // SSE is not fully supported in SDK 0.4.0-preview.3
-        _logger.LogError(
-            "SSE protocol requested for service {ServiceName} but full support is limited in SDK 0.4.0",
-            config.Name);
-
-        // For now, fall back to HTTP
-        _logger.LogWarning(
-            "Falling back to HTTP protocol for service {ServiceName}",
-            config.Name);
-
-        return await GetToolsViaHttpAsync(config);
     }
 
     /// <summary>

@@ -1,0 +1,18 @@
+<svg class="nav-icon" width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="@Shape" /></svg>
+@code {
+    [Parameter] public string Route { get; set; } = "";
+    private string Shape => Route switch {
+        "/" => "M3 11 12 3 21 11M5 10V21H10V15H14V21H19V10",
+        "/dashboard" => "M3 3H10V12H3ZM14 3H21V8H14ZM14 12H21V21H14ZM3 16H10V21H3Z",
+        "/connections" => "M3 4H21V16H3ZM12 16V20M8 20H16M6 10H9L11 7L14 13L16 10H18",
+        "/mcp-services" => "M12 2 22 7 12 12 2 7ZM2 12 12 17 22 12M2 17 12 22 22 17",
+        "/service-bindings" => "M9 15 15 9M10 8 14 4A4.25 4.25 0 0 1 20 10L16 14M8 10 4 14A4.25 4.25 0 0 0 10 20L14 16",
+        "/settings" => "M8 7A4 4 0 1 0 16 7A4 4 0 1 0 8 7M4 21A8 7 0 0 1 20 21Z",
+        "/support" => "M12 21 3 12C-2 5 7 0 12 7C17 0 26 5 21 12Z",
+        "/admin/mcp-services" => "M12 2 21 6V11Q21 18 12 22Q3 18 3 11V6ZM8 12 11 15 16 9",
+        "/logout" => "M10 3H4V21H10M10 12H22M17 7 22 12 17 17",
+        "active" => "M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12M8 12 11 15 16 9",
+        "idle" => "M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12M10 9V15M14 9V15",
+        _ => "M13 3H21V11M21 3 10 14M9 5H4V20H19V15"
+    };
+}

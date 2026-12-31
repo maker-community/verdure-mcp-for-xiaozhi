@@ -1,0 +1,23 @@
+@inherits HubPage
+<footer>
+@if (Http.Request.Path == "/")
+{
+    <div class="wrap sitemap">
+        <div><strong>@T("绿荫枢纽","Verdure Hub")</strong><p>@T("开源的多租户 MCP 服务管理平台","Open-source multi-tenant MCP management")</p></div>
+        <div><strong>@T("快速导航","Quick links")</strong><a href="/dashboard">@T("仪表板","Dashboard")</a><a href="/connections">@T("AI 连接","AI connections")</a><a href="/mcp-services">@T("MCP 服务","MCP services")</a></div>
+        <div><strong>@T("创客社区","Community")</strong><a href="@Repo">@T("项目源码","Source code") ↗</a><a href="https://github.com/maker-community">GitHub ↗</a><a href="https://space.bilibili.com/25228512">Bilibili ↗</a></div>
+    </div>
+}
+<div class="wrap footline">
+    <div class="signature">
+    <a class="brand" href="/"><img src="@Assets["brand/mark.svg"]" width="26" height="23" alt="" />@T("绿荫枢纽","Verdure Hub")</a>
+    <small>v@(typeof(HubApp).Assembly.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0])</small>
+    <a href="@(Repo + "/blob/main/LICENSE")">MIT</a>
+    </div>
+    <nav aria-label="@T("相关链接","Related links")">
+    <a href="@Repo">GitHub ↗</a>
+    <a href="/support">@T("支持我","Support the project")</a>
+    <a href="https://mcp.verdure-hiro.cn/">@T("绿荫工具桥","Verdure MCP") ↗</a>
+    <a href="https://station.verdure-hiro.cn/">@T("创客驿站","Maker Station") ↗</a>
+    </nav>
+</div></footer>

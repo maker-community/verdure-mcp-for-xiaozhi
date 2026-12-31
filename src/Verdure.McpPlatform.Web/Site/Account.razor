@@ -1,0 +1,25 @@
+@page "/logout"
+@page "/session-error"
+@inherits HubPage
+<PageTitle>@T("账号","Account") · Verdure Hub</PageTitle>
+<section class="band wrap">
+    @if (Http.Request.Path == "/session-error")
+    {
+        <h1>@T("登录会话已失效","Your session expired")</h1>
+        <a class="btn" href="/login">@T("重新登录","Sign in again")</a>
+    }
+    else if (SignedIn)
+    {
+        <h1>@T("退出登录？","Sign out?")</h1>
+        <form class="actions" method="post" action="/account/logout">
+            <AntiforgeryToken />
+            <button class="primary">@T("确认退出","Sign out")</button>
+            <a href="/dashboard">@T("取消","Cancel")</a>
+        </form>
+    }
+    else
+    {
+        <h1>@T("已退出","Signed out")</h1>
+        <a href="/">@T("返回首页","Home")</a>
+    }
+</section>

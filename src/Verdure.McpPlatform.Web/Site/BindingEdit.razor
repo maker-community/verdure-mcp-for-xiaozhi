@@ -1,0 +1,125 @@
+@page "/service-bindings/create"
+@page "/service-bindings/edit/{Id}"
+@attribute [Authorize]
+@layout Workspace
+@inherits HubPage
+@inject IXiaozhiMcpEndpointService Connections
+@inject IWorkspaceQueries Queries
+@inject IMcpServiceConfigService Services
+@inject IMcpServiceBindingService Bindings
+<PageTitle>@Title · Verdure Hub</PageTitle>
+@if (Http.Response.StatusCode == 404) { <MissingItem /> }
+else
+{
+    <div class="pagehead"><h1>@Title</h1><a href="/service-bindings">@T("取消","Cancel")</a></div>
+    <div class="line">
+        <span>@(Device?.Name ?? T("选择连接","Choose a connection")) → @(Config?.Name ?? T("选择服务","Choose a service"))</span>
+        <span class="tag">@Step / @(Short ? 2 : 3)</span>
+    </div>
+    @if (Device == null)
+    {
+        <h2>@T("选择连接","Choose a connection")</h2>
+        <Search />
+        <div class="grid cards directory choices">
+        @foreach (var c in Devices.Items)
+        {
+            <a class="line link" href="@Wizard(c.Id, Config?.Id)">@c.Name <span>@c.ConnectionType · @c.BindingCount @T("个绑定","bindings") →</span></a>
+        }
+        </div>
+        @if (!Devices.Items.Any()) { <a class="btn" href="/connections/create">@T("添加连接","Add a connection")</a> }
+        <Pager Pages="Devices.TotalPages" />
+    }
+    else if (Config == null)
+    {
+        <h2>@T("选择服务","Choose a service")</h2>
+        <nav class="actions tabs">
+            <a href="@Selection(false)" aria-current="@(!PublicTab ? "page" : null)">@T("我的服务","My services")</a>
+            <a href="@Selection(true)" aria-current="@(PublicTab ? "page" : null)">@T("公开服务","Public catalog")</a>
+        </nav>
+        <Search />
+        <div class="grid cards directory choices">
+        @foreach (var c in Catalog.Items)
+        {
+            <a class="line link" href="@Wizard(Device.Id, c.Id)">@c.Name <span>@c.Protocol · @c.Tools.Count @T("个工具","tools") →</span></a>
+        }
+        </div>
+        @if (!Catalog.Items.Any()) { <a class="btn" href="/mcp-services/create">@T("添加服务","Add service")</a> }
+        <Pager Pages="Catalog.TotalPages" />
+        @if (Id == null) { <a class="link" href="/service-bindings/create">← @T("上一步","Back")</a> }
+    }
+    else
+    {
+        <h2>@T("选择工具","Select tools")</h2>
+        <form method="post" action="/actions/binding" class="panel">
+            <AntiforgeryToken />
+            <input type="hidden" name="id" value="@Id" />
+            <input type="hidden" name="connection" value="@Device.Id" />
+            <input type="hidden" name="service" value="@Config.Id" />
+            @if (!Config.Tools.Any())
+            {
+                <p class="note">@T("此服务没有可选工具，请先同步工具。","No tools available. Sync this service first.")</p>
+                <a class="link" href="/mcp-services/@Config.Id">@T("服务详情","Service details") →</a>
+            }
+            else
+            {
+                <p class="hint">@T("至少选择一项。只有选中的工具会提供给设备。","Select one or more tools. Only selected tools will be exposed to this device.")</p>
+                <ToolFilter Selectable />
+                @foreach (var tool in Config.Tools)
+                {
+                    <label class="pick" data-tool="@tool.Name">
+                        <input type="checkbox" name="tools" value="@tool.Name" checked="@(Existing?.McpServiceConfigId == Config.Id && Existing.SelectedToolNames.Contains(tool.Name))" />
+                        <span>@tool.Name <small>@tool.Description</small></span>
+                    </label>
+                }
+                <label>@T("描述","Description")<textarea name="description" maxlength="1000">@Existing?.Description</textarea></label>
+            }
+            <div class="actions">
+                @if (Existing == null)
+                {
+                    <a class="link" href="@(Short ? Wizard(null, Config.Id) : Selection(false))">← @T("上一步","Back")</a>
+                }
+                else
+                {
+                    <small>@T("设备和服务已锁定","Device and service are locked")</small>
+                }
+                <button class="primary" disabled="@(!Config.Tools.Any())">@T("保存绑定","Save binding")</button>
+            </div>
+        </form>
+    }
+}
+@code {
+    [Parameter] public string? Id { get; set; }
+    private bool Short => Id == null && Query("publicServiceId").Length > 0;
+    private bool PublicTab => Query("tab") == "public";
+    private string Title => Id == null ? T("新建绑定","New binding") : T("编辑绑定","Edit binding");
+    private int Step => Device == null ? 1 : Config == null || Short ? 2 : 3;
+    private McpServiceBindingDto? Existing;
+    private XiaozhiMcpEndpointDto? Device;
+    private McpServiceConfigDto? Config;
+    private PagedResult<DeviceRow> Devices = PagedResult<DeviceRow>.Empty();
+    private PagedResult<McpServiceConfigDto> Catalog = PagedResult<McpServiceConfigDto>.Empty();
+    private string Wizard(string? connection, string? service) =>
+        $"{Http.Request.Path}?connectionId={E(connection)}&{(Short ? "publicServiceId" : "serviceId")}={E(service)}";
+    private string Selection(bool shared) => Wizard(Device?.Id, null) + "&tab=" + (shared ? "public" : "mine");
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Id != null && (Existing = await Bindings.GetByIdAsync(Id, Subject)) == null) { Missing(); return; }
+        var connection = Existing?.XiaozhiMcpEndpointId ?? Query("connectionId");
+        var config = Existing?.McpServiceConfigId ?? (Short ? Query("publicServiceId") : Query("serviceId"));
+        if (!string.IsNullOrEmpty(config))
+        {
+            Config = await Services.GetByIdAsync(config, Subject);
+            if (Config == null || (Short && !Config.IsPublic)) { Missing(); return; }
+        }
+        if (connection.Length == 0)
+        {
+            Devices = await Queries.DevicesAsync(Subject, Paging, Http.RequestAborted);
+            return;
+        }
+        Device = await Connections.GetByIdAsync(connection, Subject);
+        if (Device == null) { Missing(); return; }
+        if (Config == null)
+            Catalog = PublicTab ? await Services.GetPublicServicesPagedAsync(Paging) : await Services.GetByUserPagedAsync(Subject, Paging);
+    }
+}

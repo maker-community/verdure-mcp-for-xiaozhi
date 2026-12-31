@@ -55,7 +55,7 @@ cd c:\github-verdure\verdure-mcp-for-xiaozhi
 cd c:\github-verdure\verdure-mcp-for-xiaozhi
 
 # 构建镜像（使用 docker-compose.single-image.yml 中定义的镜像名称）
-docker build -t gilzhang/verdure-mcp-platform:alpine-v1.1.4 -f docker/Dockerfile.single-image .
+docker build -t verdure-hub:ssr-local -f docker/Dockerfile.single-image .
 ```
 
 ### 构建说明
@@ -77,7 +77,7 @@ docker build -t my-registry/verdure-mcp:latest -f docker/Dockerfile.single-image
 docker build --build-arg BUILD_CONFIGURATION=Debug -t gilzhang/verdure-mcp-platform:debug -f docker/Dockerfile.single-image .
 
 # 不使用缓存（完全重新构建）
-docker build --no-cache -t gilzhang/verdure-mcp-platform:alpine-v1.1.4 -f docker/Dockerfile.single-image .
+docker build --no-cache -t verdure-hub:ssr-local -f docker/Dockerfile.single-image .
 ```
 
 ### 推送到 Docker Hub
@@ -87,7 +87,8 @@ docker build --no-cache -t gilzhang/verdure-mcp-platform:alpine-v1.1.4 -f docker
 docker login
 
 # 推送镜像
-docker push gilzhang/verdure-mcp-platform:alpine-v1.1.4
+docker tag verdure-hub:ssr-local "$HUB_IMAGE"
+docker push "$HUB_IMAGE"
 ```
 
 ## 🛠️ 常用命令
@@ -189,7 +190,7 @@ Copy-Item docker\.env.example docker\.env
 
 ```bash
 # ❌ 原配置（仅限 localhost 访问）
-Oidc_Authority=http://keycloak:8080
+Oidc_Authority=http://keycloak.localhost:8080
 
 # ✅ 修改为你的 IP 地址
 Oidc_Authority=http://192.168.1.100:8080
@@ -197,25 +198,9 @@ Oidc_Authority=http://192.168.1.100:8080
 
 > 💡 **说明**：`keycloak` 是 Docker 内部网络的服务名，只有在容器内部才能解析。浏览器无法识别这个地址，所以需要改成实际 IP。
 
-#### 步骤 3：修改 appsettings.json
+#### 步骤 3：配置 Keycloak
 
-编辑 `docker/config/appsettings.json` 文件，将 `localhost` 改为你的 IP：
-
-```jsonc
-{
-  "ApiBaseAddress": "",
-  "Oidc": {
-    // ❌ 原配置
-    // "Authority": "http://localhost:8080/realms/maker-community",
-    
-    // ✅ 修改为你的 IP 地址
-    "Authority": "http://192.168.1.100:8080/realms/maker-community",
-    "ClientId": "verdure-mcp",
-    "ResponseType": "code",
-    "PostLogoutRedirectUri": ""
-  }
-}
-```
+在客户端登记站点的 `/signin-oidc` 和 `/signout-callback-oidc` 完整地址，并启用授权码和 PKCE。浏览器与容器使用相同的 Oidc_Authority。生产使用 HTTPS 和严格的回调白名单。通过 TRUSTED_PROXY 指定单跳代理 IP，代理应覆盖转发头并保留原 Host。KeysDirectory 默认挂载 hub_keys，限制密钥卷的读取权限。前端不再读取 appsettings.json。切换前参考 [验收记录](../docs/SSR-Verification.md)。
 
 #### 步骤 4：启动服务
 
@@ -236,7 +221,7 @@ Oidc_Authority=http://192.168.1.100:8080
 
 | 错误现象 | 原因 | 解决方法 |
 |----------|------|----------|
-| 登录后一直转圈/无法跳转 | `.env` 中的 IP 与 `appsettings.json` 中的 IP 不一致 | 确保两个文件使用相同的 IP |
+| 登录后一直转圈 | issuer 或回调地址不匹配 | 检查 Oidc_Authority、代理转发和 HTTPS |
 | 页面显示 "无法连接到 keycloak" | `.env` 仍使用 `keycloak` 而非 IP | 修改 `.env` 中的 `Oidc_Authority` |
 | 401 未授权错误 | Token 签发地址与验证地址不匹配 | 重启所有服务，确保配置一致 |
 
@@ -250,37 +235,9 @@ Oidc_Authority=http://192.168.1.100:8080
 .\scripts\stop-local.ps1
 ```
 
-#### 步骤 2：删除 .env 文件
+#### 步骤 2：还原本机配置
 
-```powershell
-# 删除 .env 文件，脚本会自动重新生成默认配置
-Remove-Item docker\.env
-```
-
-#### 步骤 3：还原 appsettings.json
-
-编辑 `docker/config/appsettings.json`，将 IP 地址改回 `localhost`：
-
-```jsonc
-{
-  "ApiBaseAddress": "",
-  "Oidc": {
-    // ✅ 改回 localhost
-    "Authority": "http://localhost:8080/realms/maker-community",
-    "ClientId": "verdure-mcp",
-    "ResponseType": "code",
-    "PostLogoutRedirectUri": ""
-  }
-}
-```
-
-#### 步骤 4：重新启动
-
-```powershell
-.\scripts\start-local.ps1
-```
-
-> ⚠️ **注意**：如果只删除 `.env` 而不修改 `appsettings.json`，会导致认证失败（`.env` 使用 `keycloak` 服务名，而 `appsettings.json` 仍使用 IP 地址，两者不匹配）。
+保留原 .env 和数据卷，将 Oidc_Authority 改回 http://keycloak.localhost:8080，确认该地址在浏览器指向回环接口，在 Compose 网络指向 keycloak 服务。修改后重新创建应用容器。
 
 ## 📊 服务端口
 

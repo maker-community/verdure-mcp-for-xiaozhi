@@ -1,0 +1,47 @@
+@page "/support"
+@attribute [Authorize]
+@layout Workspace
+@inherits HubPage
+<PageTitle>@T("支持我","Support")</PageTitle>
+<div class="support">
+    <section class="support-head">
+        <span class="eyebrow">VERDURE HUB</span>
+        <h1>@T("支持我的创作","Support my work")</h1>
+        <p>@T("如果绿荫枢纽帮你接入了第一个工具，欢迎分享你的用法，或支持我继续维护这个开源项目。","If Verdure Hub helped you connect a tool, share what you built or support the next update.")</p>
+    </section>
+    <div class="split support-options">
+        <article>
+            <span class="symbol"><Glyph Name="video" Size="26" /></span>
+            <h2>@T("关注绿荫阿广","Follow the creator")</h2>
+            <p>@T("在 B 站看项目实测、智能硬件和 MCP 接入教程，也可以在主页为我充电。","Watch project demos and hardware tutorials, or support me on Bilibili.")</p>
+            <a class="btn secondary" href="https://space.bilibili.com/25228512" target="_blank" rel="noopener">@T("前往 B 站主页","Visit Bilibili") ↗</a>
+        </article>
+        <article class="coffee">
+            <span class="symbol"><Glyph Name="coffee" Size="26" /></span>
+            <h2>@T("请我喝杯咖啡","Buy me a coffee")</h2>
+            <p>@T("通过微信或支付宝自愿支持，金额由你决定。感谢你为项目维护和新工具开发出一份力。","Choose your own contribution via WeChat Pay or Alipay. It helps fund maintenance and new tools.")</p>
+            <button type="button" class="primary" id="show-qr" aria-haspopup="dialog" aria-controls="donate"><Glyph Name="qr" />@T("扫码支持","Show QR code")</button>
+        </article>
+    </div>
+    <h2>@T("其他支持方式","Other ways to contribute")</h2>
+    <div class="other-actions">
+        <a href="@Repo" target="_blank" rel="noopener"><Glyph Name="star" /><span><b>@T("Star 项目","Star the project")</b><span>@T("在 GitHub 收藏项目","Save the project on GitHub")</span></span>↗</a>
+        <button id="share" data-copied="@T("链接已复制","Link copied")"><Glyph Name="share" /><span><b>@T("分享推荐","Share")</b><span>@T("复制网站首页链接","Copy the homepage link")</span></span>→</button>
+        <a href="@Repo/issues" target="_blank" rel="noopener"><Glyph Name="feedback" /><span><b>@T("反馈问题","Report an issue")</b><span>@T("提交问题或功能建议","Report a bug or suggest a feature")</span></span>↗</a>
+        <a href="@Repo/pulls" target="_blank" rel="noopener"><Glyph Name="code" /><span><b>@T("贡献代码","Contribute code")</b><span>@T("参与代码和文档改进","Improve the code and docs")</span></span>↗</a>
+    </div>
+    <input hidden readonly id="share-url" aria-label="@T("首页链接","Home URL")" />
+    <div role="status" id="share-status"></div>
+    <dialog id="donate" aria-labelledby="donate-title">
+        <form method="dialog"><button class="close" aria-label="@T("关闭","Close")" autofocus>×</button></form>
+        <Glyph Name="coffee" Size="28" />
+        <h2 id="donate-title">@T("请我喝杯咖啡","Buy me a coffee")</h2>
+        <div class="pay-choice">
+            <button type="button" aria-pressed="true" data-src="wechat.JPG">@T("微信支付","WeChat Pay")</button>
+            <button type="button" aria-pressed="false" data-src="alipay.JPG">@T("支付宝","Alipay")</button>
+        </div>
+        <div class="qr-frame"><img alt="" id="qr-image" /></div>
+        <p>@T("请在支付应用中核对收款人和金额。","Check the recipient and amount in your payment app.")</p>
+    </dialog>
+</div>
+<script src="@Assets["donate.js"]" defer></script>

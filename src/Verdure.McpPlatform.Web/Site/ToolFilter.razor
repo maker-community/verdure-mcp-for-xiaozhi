@@ -1,0 +1,8 @@
+@inherits HubPage
+<div class="actions tool-filter" hidden data-tool-filter>
+    <input type="search" placeholder="@T("搜索工具名称","Search tool names")" aria-label="@T("搜索工具名称","Search tool names")" />
+    <span aria-live="polite">@T("匹配","Matches") <output data-matches></output>
+    @if (Selectable) { <span> · @T("已选","Selected") <output data-selected></output></span> }
+    </span>
+</div>
+@code { [Parameter] public bool Selectable { get; set; } }

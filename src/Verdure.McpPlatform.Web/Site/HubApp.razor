@@ -1,0 +1,18 @@
+@inherits HubPage
+<!doctype html>
+<html lang="@Language" data-theme="@Theme">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <base href="/" />
+    <link rel="icon" href="@Assets["brand/mark.svg"]" />
+    <link rel="stylesheet" href="@Assets["hub.css"]" />
+    <HeadOutlet />
+</head>
+<body>
+    <a class="skip" href="#content">@T("跳至正文","Skip to content")</a>
+    <Router AppAssembly="typeof(HubApp).Assembly">
+        <Found Context="match"><RouteView RouteData="match" DefaultLayout="typeof(Landing)" /></Found>
+    </Router>
+</body>
+</html>

@@ -1,0 +1,5 @@
+@inherits HubPage
+<form class="sign-out" method="post" action="/account/logout">
+    <AntiforgeryToken />
+    <button type="submit"><HubIcon Route="/logout" />@T("退出登录","Sign out")</button>
+</form>

@@ -1,0 +1,16 @@
+@inherits LayoutComponentBase
+<div class="console">
+    <input id="drawer" type="checkbox" aria-label="@T("切换导航","Toggle navigation")" aria-controls="navigation" />
+    <Topbar ConsoleMode />
+    <label for="drawer" class="scrim"></label>
+    <SideNav />
+    <div class="workspace">
+        <main id="content">@Body</main>
+        <SiteFooter />
+    </div>
+</div>
+<script src="@Assets["console.js"]" defer></script>
+@code {
+    [CascadingParameter] public HttpContext Context { get; set; } = default!;
+    private string T(string zh,string en) => Context.Request.Cookies["hub.language"] == "en-US" ? en : zh;
+}

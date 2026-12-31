@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Verdure.McpPlatform.Api.Services;
 using Verdure.McpPlatform.Api.Services.BackgroundServices;
@@ -60,6 +60,7 @@ internal static class Extensions
 
         // Register identity service
         services.AddScoped<IIdentityService, IdentityService>();
+        services.AddScoped<IWorkspaceQueries, WorkspaceQueries>();
 
         // Register user info service (for displaying creator information)
         services.AddScoped<IUserInfoService, UserInfoService>();

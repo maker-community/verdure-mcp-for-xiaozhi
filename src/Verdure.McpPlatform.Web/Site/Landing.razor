@@ -1,0 +1,11 @@
+@inherits LayoutComponentBase
+<Topbar />
+<main id="content">@Body</main>
+<SiteFooter />
+
+@if (Context.User.Identity?.IsAuthenticated == true)
+{
+    <script src="@Assets["console.js"]" defer></script>
+}
+
+@code { [CascadingParameter] public HttpContext Context { get; set; } = default!; }

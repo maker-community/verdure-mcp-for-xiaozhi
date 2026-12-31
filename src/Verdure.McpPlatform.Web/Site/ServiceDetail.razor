@@ -1,0 +1,55 @@
+@page "/mcp-services/{Id}"
+@attribute [Authorize]
+@layout Workspace
+@inherits HubPage
+@inject IMcpServiceConfigService Service
+<PageTitle>@T("服务详情","Service details") · Verdure Hub</PageTitle>
+@if (Item == null) { <MissingItem /> }
+else
+{
+    <div class="pagehead"><h1>@Item.Name</h1><a href="/mcp-services">← @T("服务列表","Services")</a></div>
+    <div class="grid two cards">
+    <article>
+        <h2>@T("基本信息","Service information")</h2>
+        <p>@Item.Description</p>
+        <div class="line"><span>@Item.Protocol</span><span>@(Item.IsPublic ? T("公开","Public") : T("私有","Private"))</span>
+        <LocalTime Value="Item.CreatedAt" /></div>
+    </article>
+    <article>
+        <h2>@T("工具管理","Tools and bindings")</h2>
+        <p>@Item.Tools.Count @T("个可用工具","available tools")</p>
+        <div class="actions">
+            <a class="btn primary" href="/service-bindings/create?@(Item.UserId == Subject ? "serviceId" : "publicServiceId")=@Item.Id">@T("绑定设备","Bind to device")</a>
+            @if (Item.UserId == Subject)
+            {
+                <a class="btn" href="/mcp-services/edit/@Item.Id">@T("编辑","Edit")</a>
+                <PostAction Operation="sync" Id="@Item.Id" Text="@T("同步工具","Sync tools")" />
+                <small>@T("上次同步","Last sync") <LocalTime Value="Item.LastSyncedAt" /></small>
+            }
+        </div>
+    </article>
+    </div>
+    <h2>@T("可用工具","Available tools") · @Item.Tools.Count</h2>
+    @if (Item.Tools.Any()) { <ToolFilter /> }
+    else { <p>@T("尚未发现工具，请先同步。","No tools yet. Sync the service first.")</p> }
+    <div class="grid two cards">
+    @foreach (var tool in Item.Tools)
+    {
+        <article data-tool="@tool.Name"><h3>@tool.Name</h3><p>@tool.Description</p>
+        @if (!string.IsNullOrEmpty(tool.InputSchema))
+        {
+            <details><summary>@T("输入参数","Input schema")</summary><pre>@tool.InputSchema</pre></details>
+        }
+        </article>
+    }
+    </div>
+}
+@code {
+    [Parameter] public string Id { get; set; } = "";
+    private McpServiceConfigDto? Item;
+    protected override async Task OnParametersSetAsync()
+    {
+        Item = await Service.GetByIdAsync(Id, Subject);
+        if (Item == null) Missing();
+    }
+}

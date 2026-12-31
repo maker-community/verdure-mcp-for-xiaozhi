@@ -1,0 +1,43 @@
+@page "/connections/create"
+@page "/connections/edit/{Id}"
+@attribute [Authorize]
+@layout Workspace
+@inherits HubPage
+@inject IXiaozhiMcpEndpointService Service
+<PageTitle>@Title · Verdure Hub</PageTitle>
+@if (Id != null && Item == null) { <MissingItem /> }
+else
+{
+    <div class="pagehead"><h1>@Title</h1><a href="/connections">← @T("连接列表","Connections")</a></div>
+    <form method="post" action="/actions/connection" class="panel">
+        <AntiforgeryToken />
+        <input type="hidden" name="id" value="@Id" />
+        <label>@T("连接名称","Name")<input required name="name" maxlength="100" value="@Item?.Name" /></label>
+        <label>@T("连接类型","Connection type")
+            <select name="type" data-toggle>
+                <option value="xiaozhi" selected="@(Item?.ConnectionType != "tuya")">@T("小智 AI","Xiaozhi AI")</option>
+                <option value="tuya" selected="@(Item?.ConnectionType == "tuya")">@T("涂鸦智能","Tuya Smart")</option>
+            </select>
+        </label>
+        <label>@T("接入地址（小智使用 WebSocket，涂鸦使用 HTTPS）","Endpoint (WebSocket for Xiaozhi, HTTPS for Tuya)")
+            <input type="password" name="address" autocomplete="new-password" required="@(Item == null)" maxlength="500" placeholder="wss://… / https://…" />
+        </label>
+        @if (Item != null) { <p class="hint">@T("地址和凭据留空保留原值。更换涂鸦地址或访问 ID 时，请同时填写密钥。","Blank fields retain credentials. Supply the secret again when changing the Tuya address or access ID.")</p> }
+        <fieldset data-mode="tuya">
+            <legend>Tuya</legend>
+            <label>Access ID<input name="access" autocomplete="off" /></label>
+            <label>Access Secret<input name="secret" type="password" autocomplete="new-password" /></label>
+        </fieldset>
+        <label>@T("描述","Description")<textarea name="description" maxlength="1000">@Item?.Description</textarea></label>
+        <div class="actions"><button class="primary">@T("保存连接","Save connection")</button><a href="/connections">@T("取消","Cancel")</a></div>
+    </form>
+}
+@code {
+    [Parameter] public string? Id { get; set; }
+    private XiaozhiMcpEndpointDto? Item;
+    private string Title => Id == null ? T("新建连接","New connection") : T("编辑连接","Edit connection");
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Id != null && (Item = await Service.GetByIdAsync(Id, Subject)) == null) Missing();
+    }
+}

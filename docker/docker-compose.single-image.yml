@@ -75,7 +75,8 @@ services:
       - ./config/keycloak:/opt/keycloak/data/import:ro
       - keycloak_data:/opt/keycloak/data
     networks:
-      - verdure-network
+      verdure-network:
+        aliases: [keycloak.localhost]
     depends_on:
       postgres:
         condition: service_healthy
@@ -89,17 +90,20 @@ services:
 
   # Verdure MCP Platform (API + Web)
   app:
-    image: gilzhang/verdure-mcp-platform:alpine-v1.1.4
+    image: ${HUB_IMAGE:-verdure-hub:ssr-local}
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.single-image
     container_name: verdure-mcp-app
     ports:
       - "5241:5241"
     volumes:
-      # Mount custom Blazor WASM configuration (optional)
-      # Users can override this file without rebuilding the image
-      - ./config/appsettings.json:/app/wwwroot/appsettings.json:ro
+      # Persist ASP.NET Core Data Protection keys
+      - hub_keys:/app/keys
     environment:
       # ASP.NET Core Configuration
       - ASPNETCORE_ENVIRONMENT=${ASPNETCORE_ENVIRONMENT:-Production}
+      - KeysDirectory=/app/keys
       - ASPNETCORE_URLS=http://+:5241
       
       # Database Connections
@@ -111,8 +115,10 @@ services:
       - ConnectionStrings__redis=redis:6379
       
       # Identity Provider (Keycloak)
-      # 注意：容器内部使用 keycloak:8080，外部访问使用 localhost:8180
-      - Oidc__Authority=${Oidc_Authority:-http://keycloak:8080}
+      # Use one issuer for the browser and the API.
+      - TrustedProxy=${TRUSTED_PROXY:-}
+      - Oidc__Authority=${Oidc_Authority:-http://keycloak.localhost:8080}
+      - Oidc__ClientSecret=${OIDC_CLIENT_SECRET:-}
       - Oidc__Realm=${Oidc_Realm:-maker-community}
       - Oidc__ClientId=${Oidc_ClientId:-verdure-mcp}
       - Oidc__RequireHttpsMetadata=${Oidc_RequireHttpsMetadata:-false}
@@ -202,6 +208,7 @@ networks:
     name: verdure-network
 
 volumes:
+  hub_keys:
   postgres_data:
     name: verdure-postgres-data
   redis_data:

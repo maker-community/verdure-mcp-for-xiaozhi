@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Verdure.McpPlatform.Api.Services;
 using Verdure.McpPlatform.Api.Services.WebSocket;
@@ -71,9 +71,10 @@ public static class McpServiceBindingApi
     }
 
     private static async Task<Ok<IEnumerable<McpServiceBindingDto>>> GetActiveBindingsAsync(
+        IIdentityService identityService,
         IMcpServiceBindingService McpServiceBindingService)
     {
-        var bindings = await McpServiceBindingService.GetActiveServiceBindingsAsync();
+        var bindings = await McpServiceBindingService.GetActiveServiceBindingsAsync(identityService.GetUserIdentity());
         return TypedResults.Ok(bindings);
     }
 

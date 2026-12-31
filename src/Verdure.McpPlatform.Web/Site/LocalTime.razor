@@ -1,0 +1,10 @@
+@if (Value is DateTime value)
+{
+    var utc = DateTime.SpecifyKind(value, DateTimeKind.Utc);
+    <time datetime="@utc.ToString("O")">@utc.ToString("u")</time>
+}
+else
+{
+    <span>—</span>
+}
+@code { [Parameter] public DateTime? Value { get; set; } }

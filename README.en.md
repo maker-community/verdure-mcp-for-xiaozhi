@@ -1,17 +1,20 @@
 <div align="center">
-  <img src="./assets/app-logo.png" alt="Verdure MCP Platform Logo" width="200"/>
+  <img src="./src/Verdure.McpPlatform.Api/wwwroot/brand/mark.svg" alt="Verdure MCP Platform Logo" width="200"/>
 
   # Verdure MCP Platform
 
   > An open-source multi-tenant MCP service management platform that provides unified Model Context Protocol configuration and routing for multiple AI assistants.
 
   [![.NET](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet)](https://dotnet.microsoft.com/)
-  [![Blazor](https://img.shields.io/badge/Blazor-WebAssembly-512BD4?logo=blazor)](https://dotnet.microsoft.com/apps/aspnet/web-apps/blazor)
-  [![MudBlazor](https://img.shields.io/badge/MudBlazor-Latest-594AE2)](https://mudblazor.com/)
+  [![Blazor](https://img.shields.io/badge/Blazor-Static%20SSR-512BD4?logo=blazor)](https://dotnet.microsoft.com/apps/aspnet/web-apps/blazor)
   [![License](https://img.shields.io/github/license/maker-community/verdure-mcp-for-xiaozhi)](./LICENSE)
 
   [中文说明](./README.md) · [Live Service](#-live-service) · [Quick Start](#-quick-start) · [Workflow](#-workflow) · [Community](#-community-and-support)
 </div>
+
+Verdure Hub serves custom Razor pages and the API in one process. Browser sessions use OIDC and cookies. External API clients still use Bearer tokens. See [migration checks and deployment](docs/SSR-Verification.md).
+
+
 
 ---
 
@@ -27,16 +30,24 @@ Try the platform immediately without local installation.
 - Fully hosted in the cloud
 - Continuously maintained and updated
 
-<div align="center">
-  <img src="./assets/screenshots/verdure-mcp.jpg" alt="Verdure MCP Platform screenshot" width="800"/>
-  <p><i>Platform screenshot</i></p>
-</div>
+![Verdure Hub · Local preview](assets/screenshots/ssr-hero.png)
+
+[Full homepage](assets/screenshots/ssr-home.jpg) · [Mobile](assets/screenshots/ssr-hero-mobile.png) · [Dark mode](assets/screenshots/ssr-hero-dark.png) · [Page and permission checks](docs/SSR-Verification.md)
+
+<details>
+<summary>Dashboard and device management</summary>
+
+![Dashboard and device management](assets/screenshots/ssr-dashboard.jpg)
+
+![Dashboard and device management](assets/screenshots/ssr-connections.jpg)
+
+</details>
 
 ---
 
 ## 📖 Overview
 
-Verdure MCP Platform is an enterprise-grade multi-tenant SaaS platform built with .NET 10 and Blazor WebAssembly. It provides a unified way to configure, manage, and expose Model Context Protocol (MCP) services to different AI assistants.
+Verdure MCP Platform is an enterprise-grade multi-tenant SaaS platform built with .NET 10 and Blazor Static SSR. It provides a unified way to configure, manage, and expose Model Context Protocol (MCP) services to different AI assistants.
 
 ### Core capabilities
 
@@ -72,8 +83,7 @@ Verdure MCP Platform is an enterprise-grade multi-tenant SaaS platform built wit
 ### Modern stack
 
 - .NET 10 Web API backend
-- Blazor WebAssembly frontend
-- MudBlazor UI components
+- Blazor Static SSR frontend
 - .NET Aspire for local orchestration
 - Entity Framework Core for persistence
 
@@ -92,7 +102,7 @@ verdure-mcp-for-xiaozhi/
 │   ├── Verdure.McpPlatform.AppHost/           # Aspire host
 │   ├── Verdure.McpPlatform.ServiceDefaults/   # Shared service configuration
 │   ├── Verdure.McpPlatform.Api/               # Web API
-│   ├── Verdure.McpPlatform.Web/               # Blazor WebAssembly frontend
+│   ├── Verdure.McpPlatform.Web/               # Blazor Static SSR frontend
 │   ├── Verdure.McpPlatform.Domain/            # Domain layer
 │   ├── Verdure.McpPlatform.Infrastructure/    # Infrastructure layer
 │   ├── Verdure.McpPlatform.Application/       # Application layer
@@ -182,17 +192,16 @@ Run the full stack through Aspire:
 dotnet run --project src/Verdure.McpPlatform.AppHost
 ```
 
-Or run services separately:
+Or run the combined API and website:
 
 ```bash
 dotnet run --project src/Verdure.McpPlatform.Api
-dotnet run --project src/Verdure.McpPlatform.Web
 ```
 
 #### Default development URLs
 
-- Web UI: https://localhost:5001
-- API: https://localhost:5000
+- Web UI: http://localhost:5202
+- API: http://localhost:5202
 - Aspire Dashboard: https://localhost:17181
 
 ## 🎯 Workflow
@@ -261,7 +270,6 @@ This project is licensed under the [MIT License](./LICENSE).
 Thanks to these projects and technologies:
 
 - [Microsoft .NET](https://dotnet.microsoft.com/)
-- [MudBlazor](https://mudblazor.com/)
 - [Keycloak](https://www.keycloak.org/)
 - [Model Context Protocol](https://modelcontextprotocol.io/)
 - [Entity Framework Core](https://learn.microsoft.com/ef/core/)

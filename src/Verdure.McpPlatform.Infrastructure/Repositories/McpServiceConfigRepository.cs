@@ -99,6 +99,9 @@ public class McpServiceConfigRepository : IMcpServiceConfigRepository
             "createdat" => sortDescending
                 ? query.OrderByDescending(s => s.CreatedAt)
                 : query.OrderBy(s => s.CreatedAt),
+            "updatedat" => sortDescending
+                ? query.OrderByDescending(s => s.UpdatedAt)
+                : query.OrderBy(s => s.UpdatedAt),
             "lastsynced" => sortDescending
                 ? query.OrderByDescending(s => s.LastSyncedAt)
                 : query.OrderBy(s => s.LastSyncedAt),

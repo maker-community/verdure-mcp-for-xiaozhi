@@ -1,0 +1,58 @@
+@inherits HubPage
+<header class="top"><div class="wrap bar">
+    @if (ConsoleMode)
+    {
+        <label for="drawer" class="toggle" title="@T("导航","Navigation")">
+            <svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+        </label>
+    }
+    <a class="brand" href="/"><img width="38" height="34" src="@Assets["brand/mark.svg"]" alt="" />@T("绿荫枢纽","Verdure Hub")</a>
+    @if (Http.Request.Path == "/")
+    {
+        <nav class="anchors">
+            <a href="#features">@T("特性","Features")</a>
+            <a href="#supported-connections">@T("连接","Connections")</a>
+            <a href="#architecture">@T("架构","Architecture")</a>
+            <a href="#community">@T("社区","Community")</a>
+        </nav>
+    }
+    <div class="tools">
+        <form method="post" action="/preferences">
+            <AntiforgeryToken />
+            <input type="hidden" name="back" value="@Current" />
+            <button class="plain" aria-label="@T("切换至英文","Switch to Chinese")" name="language" value="@T("en-US","zh-CN")">@(English ? "中文" : "EN")</button>
+        </form>
+        <details class="pop" name="top-menu">
+            <summary aria-label="@T("主题","Theme")"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path fill="currentColor" d="M12 3a9 9 0 0 1 0 18Z"/></svg></summary>
+            <form method="post" action="/preferences">
+                <AntiforgeryToken />
+                <input type="hidden" name="back" value="@Current" />
+                @foreach (var (key,label) in new[] { ("auto",T("跟随系统","System")), ("light",T("浅色","Light")), ("dark",T("深色","Dark")) })
+                {
+                    <button name="theme" value="@key" aria-pressed="@(Theme == key ? "true" : "false")">@label</button>
+                }
+            </form>
+        </details>
+        @if (SignedIn)
+        {
+            <details class="account" name="top-menu">
+                <summary aria-label="@T("账号菜单","Account menu")">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+                    <span>@Principal.Identity?.Name</span>
+                </summary>
+                <nav aria-label="@T("账号菜单","Account menu")">
+                    <strong>@Principal.Identity?.Name</strong>
+                    <small>@Principal.FindFirst("email")?.Value</small>
+                    <a href="/dashboard">@T("控制台","Dashboard")</a>
+                    <SignOutButton />
+                </nav>
+            </details>
+        }
+        else
+        {
+            <a class="btn primary" href="/login">@T("登录","Sign in")</a>
+        }
+    </div>
+</div></header>
+
+@code { [Parameter] public bool ConsoleMode { get; set; } }

@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging;
 using Verdure.McpPlatform.Contracts.DTOs;
 using Verdure.McpPlatform.Contracts.Requests;
 using Verdure.McpPlatform.Domain.AggregatesModel.XiaozhiMcpEndpointAggregate;
@@ -34,6 +34,11 @@ public class McpServiceBindingService : IMcpServiceBindingService
             throw new UnauthorizedAccessException("Server not found or access denied");
         }
 
+        await ValidateSelectionAsync(request.McpServiceConfigId, request.SelectedToolNames, userId);
+        if (server.ServiceBindings.Any(b => b.McpServiceConfigId == request.McpServiceConfigId &&
+            b.SelectedToolNames.Order().SequenceEqual((request.SelectedToolNames ?? []).Order()) &&
+            b.Description == request.Description))
+            throw new ArgumentException("This selection is already bound.");
         var binding = server.AddServiceBinding(
             request.McpServiceConfigId,
             request.Description,
@@ -83,10 +88,10 @@ public class McpServiceBindingService : IMcpServiceBindingService
         return await MapToDtosAsync(bindings);
     }
 
-    public async Task<IEnumerable<McpServiceBindingDto>> GetActiveServiceBindingsAsync()
+    public async Task<IEnumerable<McpServiceBindingDto>> GetActiveServiceBindingsAsync(string userId)
     {
-        var bindings = await _repository.GetActiveServiceBindingsAsync();
-        return await MapToDtosAsync(bindings);
+        var bindings = await _repository.GetActiveServiceBindingsByUserIdAsync(userId);
+        return await MapToDtosAsync(bindings, activeOnly: true);
     }
 
     public async Task UpdateAsync(string id, UpdateMcpServiceBindingRequest request, string userId)
@@ -104,6 +109,7 @@ public class McpServiceBindingService : IMcpServiceBindingService
             throw new UnauthorizedAccessException("Access denied");
         }
 
+        await ValidateSelectionAsync(request.McpServiceConfigId, request.SelectedToolNames, userId);
         binding.UpdateInfo(
             request.McpServiceConfigId,
             userId,
@@ -130,6 +136,7 @@ public class McpServiceBindingService : IMcpServiceBindingService
             throw new UnauthorizedAccessException("Access denied");
         }
 
+        await ValidateSelectionAsync(binding.McpServiceConfigId, binding.SelectedToolNames, userId);
         binding.Activate();
         _repository.Update(server);
         await _repository.UnitOfWork.SaveEntitiesAsync();
@@ -184,6 +191,16 @@ public class McpServiceBindingService : IMcpServiceBindingService
     /// <summary>
     /// Map a single binding to DTO (used when we already have endpoint and config loaded)
     /// </summary>
+    private async Task ValidateSelectionAsync(string configId, IEnumerable<string>? names, string userId)
+    {
+        var config = await _configRepository.GetByIdAsync(configId);
+        if (config == null || (config.UserId != userId && !config.IsPublic))
+            throw new UnauthorizedAccessException("Service unavailable");
+        var available = config.Tools.Select(t => t.Name).ToHashSet(StringComparer.Ordinal);
+        if (names != null && names.Any(name => !available.Contains(name)))
+            throw new UnauthorizedAccessException("Tool selection is no longer available");
+    }
+
     private async Task<McpServiceBindingDto> MapToDtoAsync(McpServiceBinding binding)
     {
         // Fetch endpoint and config sequentially to avoid EF Core concurrency issues
@@ -198,7 +215,7 @@ public class McpServiceBindingService : IMcpServiceBindingService
             XiaozhiMcpEndpointId = binding.XiaozhiMcpEndpointId,
             ConnectionName = endpoint?.Name ?? string.Empty,
             McpServiceConfigId = binding.McpServiceConfigId,
-            ServiceName = config?.Name ?? string.Empty,
+            ServiceName = config != null && (config.UserId == binding.UserId || config.IsPublic) ? config.Name : string.Empty,
             Description = binding.Description,
             IsActive = binding.IsActive,
             SelectedToolNames = binding.SelectedToolNames.ToList(),
@@ -211,7 +228,7 @@ public class McpServiceBindingService : IMcpServiceBindingService
     /// Map multiple bindings to DTOs efficiently using batch loading
     /// This prevents N+1 query problem by loading all endpoints and configs in two queries
     /// </summary>
-    private async Task<IEnumerable<McpServiceBindingDto>> MapToDtosAsync(IEnumerable<McpServiceBinding> bindings)
+    private async Task<IEnumerable<McpServiceBindingDto>> MapToDtosAsync(IEnumerable<McpServiceBinding> bindings, bool activeOnly = false)
     {
         var bindingList = bindings.ToList();
         if (!bindingList.Any())
@@ -230,7 +247,13 @@ public class McpServiceBindingService : IMcpServiceBindingService
             .ToDictionary(c => c.Id, c => c);
 
         // Map bindings to DTOs using the pre-loaded data
-        return bindingList.Select(binding => new McpServiceBindingDto
+        bool Visible(McpServiceBinding binding) =>
+            configs.TryGetValue(binding.McpServiceConfigId, out var config)
+            && (config.IsPublic || config.UserId == binding.UserId);
+
+        return bindingList.Where(b => endpoints.TryGetValue(b.XiaozhiMcpEndpointId, out var owner)
+            && owner.UserId == b.UserId && (!activeOnly || Visible(b)))
+            .Select(binding => new McpServiceBindingDto
         {
             Id = binding.Id,
             XiaozhiMcpEndpointId = binding.XiaozhiMcpEndpointId,
@@ -238,7 +261,7 @@ public class McpServiceBindingService : IMcpServiceBindingService
                 ? endpoint.Name 
                 : string.Empty,
             McpServiceConfigId = binding.McpServiceConfigId,
-            ServiceName = configs.TryGetValue(binding.McpServiceConfigId, out var config) 
+            ServiceName = Visible(binding) && configs.TryGetValue(binding.McpServiceConfigId, out var config)
                 ? config.Name 
                 : string.Empty,
             Description = binding.Description,

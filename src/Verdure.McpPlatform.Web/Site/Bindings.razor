@@ -1,0 +1,75 @@
+@page "/service-bindings"
+@page "/connections/{ConnectionId}/service-bindings"
+@attribute [Authorize]
+@layout Workspace
+@inherits HubPage
+@inject IWorkspaceQueries Queries
+@inject IXiaozhiMcpEndpointService Connections
+<PageTitle>@T("工具绑定","Bindings") · Verdure Hub</PageTitle>
+@if (ConnectionId != null && Connection == null) { <MissingItem /> }
+else
+{
+    <div class="pagehead">
+        <h1>@(Connection == null ? T("工具绑定","Bindings") : Connection.Name)</h1>
+        <a class="btn primary" href="@(ConnectionId == null ? "/service-bindings/create" : $"/service-bindings/create?connectionId={E(ConnectionId)}")">＋ @T("新建绑定","New binding")</a>
+    </div>
+    @if (Connection != null) { <a class="link" href="/service-bindings">← @T("全部绑定","All bindings")</a> }
+    <Search />
+    @if (!Data.Items.Any()) { <p class="hint">@T("没有找到绑定","No bindings found")</p> }
+    <div class="grid cards directory">
+    @foreach (var row in Data.Items)
+    {
+        <article>
+            <div class="line">
+                <a class="link" href="/connections/@row.ConnectionId/service-bindings">@row.Connection</a>
+                <span class="tag" data-live="@(row.Active ? "yes" : "no")">@(row.Active ? T("已启用","Active") : T("已停用","Inactive"))</span>
+            </div>
+            <h2>@(row.Service.Length > 0 ? row.Service : T("服务已不可用","Service unavailable"))</h2>
+            <p>@row.Description</p>
+            <details class="selection" name="binding-tools">
+                <summary>@T("已选工具","Selected tools") <span>@row.Selection.Length</span></summary>
+                @if (row.Selection.Length > 6) { <ToolFilter /> }
+                @if (row.Selection.Length == 0) { <p>@T("未选择工具","No tools selected")</p> }
+                else
+                {
+                    <ul tabindex="0" aria-label="@T("已选工具","Selected tools")">
+                        @foreach (var tool in row.Selection) { <li data-tool="@tool"><code>@tool</code></li> }
+                    </ul>
+                    <p hidden data-no-match>@T("没有匹配的工具","No matching tools")</p>
+                }
+            </details>
+            @if (row.Selection.Length > 6)
+            {
+                <dialog class="selection tool-dialog" aria-labelledby="selection-@row.Id">
+                    <form method="dialog" class="line">
+                        <strong id="selection-@row.Id">@T("已选工具","Selected tools") · @row.Selection.Length</strong>
+                        <button aria-label="@T("关闭","Close")">×</button>
+                    </form>
+                    <p>@row.Connection · @row.Service</p>
+                </dialog>
+            }
+            <div class="actions">
+                <PostAction Operation="@(row.Active ? "deactivate" : "activate")" Id="@row.Id" Text="@(row.Active ? T("停用","Disable") : T("启用","Enable"))" />
+                <a class="btn" href="/service-bindings/edit/@row.Id">@T("编辑","Edit")</a>
+                <PostAction Operation="remove-binding" Id="@row.Id" Confirm Text="@T("删除","Delete")" />
+                <LocalTime Value="row.CreatedAt" />
+            </div>
+        </article>
+    }
+    </div>
+    <Pager Pages="Data.TotalPages" />
+}
+@code {
+    [Parameter] public string? ConnectionId { get; set; }
+    private XiaozhiMcpEndpointDto? Connection;
+    private PagedResult<BindingRow> Data = PagedResult<BindingRow>.Empty();
+    protected override async Task OnParametersSetAsync()
+    {
+        if (ConnectionId != null && (Connection = await Connections.GetByIdAsync(ConnectionId, Subject)) == null)
+        {
+            Missing();
+            return;
+        }
+        Data = await Queries.BindingsAsync(Subject, ConnectionId, Paging, Http.RequestAborted);
+    }
+}

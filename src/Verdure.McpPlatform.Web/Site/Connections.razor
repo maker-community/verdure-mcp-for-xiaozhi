@@ -1,0 +1,37 @@
+@page "/connections"
+@attribute [Authorize]
+@layout Workspace
+@inherits HubPage
+@inject IWorkspaceQueries Service
+<PageTitle>@T("设备连接","Connections") · Verdure Hub</PageTitle>
+<div class="pagehead">
+    <h1>@T("设备连接","Connections")</h1>
+    <a class="btn primary" href="/connections/create">＋ @T("新建连接","New connection")</a>
+</div>
+<Search />
+<div class="line"><span>@T("设备总数","Devices") · @Data.TotalCount</span><a class="link" href="@Current">↻ @T("刷新状态","Refresh status")</a></div>
+@if (!Data.Items.Any()) { <p class="hint">@T("没有找到连接","No connections found")</p> }
+<div class="grid cards directory" data-connections>
+    @foreach (var row in Data.Items)
+    {
+        <article>
+            <div class="line">
+                <small>@(row.ConnectionType == "tuya" ? "Tuya" : "Xiaozhi")</small>
+                <span class="tag" data-connection="@row.Id" data-live="@(row.IsEnabled && row.IsConnected ? "yes" : "no")">@(row.IsEnabled ? (row.IsConnected ? T("在线","Online") : T("离线","Offline")) : T("已停用","Disabled"))</span>
+            </div>
+            <h2>@row.Name</h2><p>@row.Description</p>
+            <div class="line"><a class="link" href="/connections/@row.Id/service-bindings">@T("工具绑定","Bindings") · @row.BindingCount →</a>
+                <LocalTime Value="row.CreatedAt" /></div>
+            <div class="actions">
+                <PostAction Operation="@(row.IsEnabled ? "disable" : "enable")" Id="@row.Id" Text="@(row.IsEnabled ? T("停用","Disable") : T("启用","Enable"))" />
+                <a class="btn" href="/connections/edit/@row.Id">@T("编辑","Edit")</a>
+                <PostAction Operation="remove-connection" Id="@row.Id" Confirm Text="@T("删除","Delete")" />
+            </div>
+        </article>
+    }
+</div>
+<Pager Pages="Data.TotalPages" />
+@code {
+    private PagedResult<DeviceRow> Data = PagedResult<DeviceRow>.Empty();
+    protected override async Task OnParametersSetAsync() => Data = await Service.DevicesAsync(Subject, Paging, Http.RequestAborted);
+}

@@ -1,0 +1,16 @@
+@inherits HubPage
+@if (Pages > 1)
+{
+    <nav class="actions pager" aria-label="@T("分页","Pages")">
+        @if (Paging.Page > 1) { <a class="btn" href="@Url(Paging.Page - 1)">← @T("上一页","Previous")</a> }
+        <span>@Paging.Page / @Pages</span>
+        @if (Paging.Page < Pages) { <a class="btn" href="@Url(Paging.Page + 1)">@T("下一页","Next") →</a> }
+    </nav>
+}
+@code {
+    [Parameter] public int Pages { get; set; }
+    private string Url(int number) => Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(
+        Http.Request.Path, Http.Request.Query.Where(x => x.Key != "page")
+        .ToDictionary(x => x.Key,x => (string?)x.Value.ToString()).Append(
+            new KeyValuePair<string,string?>("page",number.ToString())).ToDictionary());
+}

@@ -58,6 +58,7 @@ public class McpSessionService : ISessionService
             }
         }
     }
+    internal int? RejectedStatus { get; private set; }
     public int ReconnectAttempts => _reconnectAttempt;
 
     /// <summary>
@@ -113,7 +114,7 @@ public class McpSessionService : ISessionService
         _isRunning = true;
         _logger.LogInformation("Starting session for server {ServerId} ({ServerName})", ServerId, ServerName);
 
-        var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _cancellationTokenSource.Token);
+        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _cancellationTokenSource.Token);
 
         try
         {
@@ -185,11 +186,17 @@ public class McpSessionService : ISessionService
                 _logger.LogInformation("Server {ServerId} cancelled", ServerId);
                 break;
             }
+            catch (WebSocketException) when (RejectedStatus is int status)
+            {
+                if (!cancellationToken.IsCancellationRequested)
+                    await (OnConnectionFailed?.Invoke($"HTTP {status}") ?? Task.CompletedTask);
+                break;
+            }
             catch (Exception ex)
             {
                 _reconnectAttempt++;
                 _logger.LogWarning("Server {ServerId} connection failed (attempt {AttemptNumber}): {Error}",
-                    ServerId, _reconnectAttempt, ex.Message);
+                    ServerId, _reconnectAttempt, ex.GetType().Name);
 
                 // Exponential backoff
                 _currentBackoffMs = Math.Min(_currentBackoffMs * 2, _reconnectionSettings.MaxBackoffMs);
@@ -213,8 +220,9 @@ public class McpSessionService : ISessionService
 
             // ✅ NOW connect to WebSocket - all backend services are ready
             _webSocket = new ClientWebSocket();
-            _logger.LogInformation("Server {ServerId}: Connecting to {Endpoint}", ServerId, _config.WebSocketEndpoint);
+            _logger.LogInformation("Server {ServerId}: Connecting to WebSocket", ServerId);
 
+            _webSocket.Options.CollectHttpResponseDetails = true;
             await _webSocket.ConnectAsync(new Uri(_config.WebSocketEndpoint), cancellationToken);
             _logger.LogInformation("Server {ServerId}: WebSocket connected", ServerId);
 
@@ -246,41 +254,35 @@ public class McpSessionService : ISessionService
                 _logger.LogError(ex, "Error in OnConnected callback for server {ServerId}", ServerId);
             }
 
-            // Run bidirectional communication + ping timeout monitor
-            var communicationTasks = new List<Task>
-            {
-                PipeWebSocketToMcpAsync(cancellationToken),
-                PipeMcpToWebSocketAsync(cancellationToken)
-            };
-
-            var completedTask = await Task.WhenAny(communicationTasks);
-
-            LastDisconnectedTime = DateTime.UtcNow;
-
-            // ✅ Notify disconnection
-            _logger.LogWarning(
-                "Server {ServerId}: WebSocket connection ended, triggering disconnect notification",
-                ServerId);
-
+            // Replies are sent directly by the request handler. A second polling
+            // task could outlive this socket and observe the next session.
             try
             {
-                await (OnDisconnected?.Invoke() ?? Task.CompletedTask);
+                await PipeWebSocketToMcpAsync(cancellationToken);
             }
-            catch (Exception ex)
+            finally
             {
-                _logger.LogError(ex, "Error in OnDisconnected callback for server {ServerId}", ServerId);
-            }
+                LastDisconnectedTime = DateTime.UtcNow;
 
-            if (completedTask.IsFaulted)
-            {
-                _logger.LogWarning("Server {ServerId} task faulted: {Error}",
-                    ServerId, completedTask.Exception?.GetBaseException().Message);
-                throw completedTask.Exception?.GetBaseException() ?? new Exception("Task faulted");
+                // ✅ Notify disconnection
+                _logger.LogWarning(
+                    "Server {ServerId}: WebSocket connection ended, triggering disconnect notification",
+                    ServerId);
+
+                try
+                {
+                    await (OnDisconnected?.Invoke() ?? Task.CompletedTask);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Error in OnDisconnected callback for server {ServerId}", ServerId);
+                }
             }
         }
-        catch (WebSocketException ex)
+        catch (WebSocketException) when (_webSocket?.HttpStatusCode is
+            System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden)
         {
-            _logger.LogError("Server {ServerId} WebSocket error: {Error}", ServerId, ex.Message);
+            RejectedStatus = (int)_webSocket.HttpStatusCode;
             throw;
         }
         finally
@@ -294,41 +296,35 @@ public class McpSessionService : ISessionService
     /// </summary>
     private async Task CleanupConnectionAsync()
     {
-        // No persistent MCP clients are kept in this session anymore.
-
-        if (_webSocket != null)
+        var socket = Interlocked.Exchange(ref _webSocket, null);
+        if (socket == null) return;
+        using (socket)
+        using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3)))
         {
             try
             {
-                if (_webSocket.State == WebSocketState.Open)
-                {
-                    await _webSocket.CloseAsync(WebSocketCloseStatus.NormalClosure,
-                        "Session cleanup", CancellationToken.None);
-                }
-                _webSocket.Dispose();
+                if (socket.State is WebSocketState.Open or WebSocketState.CloseReceived)
+                    await socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "Session cleanup", timeout.Token);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is WebSocketException or OperationCanceledException)
             {
-                _logger.LogWarning("Error closing WebSocket: {Error}", ex.Message);
+                _logger.LogWarning("Socket closed during cleanup for {ServerId}", ServerId);
             }
-            _webSocket = null;
         }
     }
 
-    /// <summary>
-    /// Pipe WebSocket messages to MCP
-    /// </summary>
     private async Task PipeWebSocketToMcpAsync(CancellationToken cancellationToken)
     {
-        if (_webSocket == null) return;
+        var socket = _webSocket;
+        if (socket == null) return;
 
         var buffer = new byte[4096];
 
         try
         {
-            while (_webSocket.State == WebSocketState.Open && !cancellationToken.IsCancellationRequested)
+            while (socket.State == WebSocketState.Open && !cancellationToken.IsCancellationRequested)
             {
-                var result = await _webSocket.ReceiveAsync(new ArraySegment<byte>(buffer), cancellationToken);
+                var result = await socket.ReceiveAsync(new ArraySegment<byte>(buffer), cancellationToken);
 
                 if (result.MessageType == WebSocketMessageType.Close)
                 {
@@ -341,12 +337,13 @@ public class McpSessionService : ISessionService
                 }
 
                 var message = Encoding.UTF8.GetString(buffer, 0, result.Count);
-                _logger.LogDebug("Server {ServerId} << Received: {Message}", ServerId, message);
+                _logger.LogDebug("Server {ServerId} Received {Bytes} bytes", ServerId, result.Count);
 
                 await ProcessWebSocketMessageAsync(message, cancellationToken);
             }
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (Exception ex) when (cancellationToken.IsCancellationRequested &&
+            ex is OperationCanceledException or WebSocketException or ObjectDisposedException)
         {
             _logger.LogInformation("Server {ServerId}: WebSocket to MCP pipe cancelled", ServerId);
         }
@@ -358,36 +355,6 @@ public class McpSessionService : ISessionService
             throw;
         }
     }
-
-    /// <summary>
-    /// Pipe MCP responses to WebSocket (placeholder for now)
-    /// </summary>
-    private async Task PipeMcpToWebSocketAsync(CancellationToken cancellationToken)
-    {
-        if (_webSocket == null) return;
-
-        try
-        {
-            while (_webSocket.State == WebSocketState.Open && !cancellationToken.IsCancellationRequested)
-            {
-                await Task.Delay(100, cancellationToken);
-            }
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            _logger.LogInformation("Server {ServerId}: MCP to WebSocket pipe cancelled", ServerId);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError("Server {ServerId}: Error in MCP to WebSocket pipe: {Error}", ServerId, ex.Message);
-            throw;
-        }
-    }
-
-    /// <summary>
-    /// Monitor ping timeout - if no ping received within timeout period, consider connection dead
-    /// </summary>
-    // Ping timeout monitor removed: pings are acknowledged but the session does not continuously poll.
 
     /// <summary>
     /// Process incoming WebSocket message
@@ -507,22 +474,13 @@ public class McpSessionService : ISessionService
 
     private async Task HandleToolsListAsync(int? id, CancellationToken cancellationToken)
     {
-        // ✅ 直接检查配置，不依赖 MCP 客户端状态
-        if (_config.McpServices.Count == 0)
-        {
-            _logger.LogWarning("Server {ServerId}: No MCP services configured for tools/list request", ServerId);
-            await SendErrorResponseAsync(id, -32603, "No MCP services configured",
-                "No MCP service bindings configured for this endpoint", cancellationToken);
-            return;
-        }
-
         try
         {
-            // 🚀 优化：直接从配置的工具数据获取，不依赖 MCP 客户端连接状态！
+            var visible = await LiveBindings.ReadAsync(_serviceScopeFactory, _config, null, cancellationToken);
             var allTools = new List<object>();
 
             // ✅ 直接遍历配置中的所有服务
-            foreach (var serviceConfig in _config.McpServices)
+            foreach (var serviceConfig in visible)
             {
                 try
                 {
@@ -616,9 +574,7 @@ public class McpSessionService : ISessionService
                 ServerId, toolName, JsonSerializer.Serialize(arguments, _jsonOptions));
 
             // Find services that have this tool configured
-            var candidateServices = _config.McpServices
-                .Where(s => s.SelectedTools != null && s.SelectedTools.Any(t => t.Name == toolName))
-                .ToList();
+            var candidateServices = await LiveBindings.ReadAsync(_serviceScopeFactory, _config, toolName, cancellationToken);
 
             if (candidateServices.Count == 0)
             {
@@ -647,6 +603,8 @@ public class McpSessionService : ISessionService
                         additionalHeaders: userContextHeaders,
                         cancellationToken: cancellationToken);
 
+                    if (!await LiveBindings.StillAllowedAsync(_serviceScopeFactory, _config, service, toolName, cancellationToken))
+                        continue;
                     finalResult = await transientClient.CallToolAsync(toolName, arguments, cancellationToken: cancellationToken);
 
                     // Success - dispose client and break

@@ -382,16 +382,10 @@ public sealed class TuyaMcpSessionService : ISessionService
     {
         try
         {
-            if (_config.McpServices.Count == 0)
-            {
-                _logger.LogWarning("Tuya server {ServerId}: no MCP services configured for tools/list request", ServerId);
-                await ReplyErrorAsync(req, "No MCP services configured for this endpoint", ct);
-                return;
-            }
-
+            var visible = await LiveBindings.ReadAsync(_serviceScopeFactory, _config, null, ct);
             var tools = new List<object>();
 
-            foreach (var service in _config.McpServices)
+            foreach (var service in visible)
             {
                 try
                 {
@@ -478,9 +472,7 @@ public sealed class TuyaMcpSessionService : ISessionService
             return;
         }
 
-        var candidateServices = _config.McpServices
-            .Where(service => service.SelectedTools != null && service.SelectedTools.Any(tool => tool.Name == toolName))
-            .ToList();
+        var candidateServices = await LiveBindings.ReadAsync(_serviceScopeFactory, _config, toolName, ct);
 
         if (candidateServices.Count == 0)
         {
@@ -509,6 +501,8 @@ public sealed class TuyaMcpSessionService : ISessionService
                         additionalHeaders: userContextHeaders,
                         cancellationToken: ct);
 
+                    if (!await LiveBindings.StillAllowedAsync(_serviceScopeFactory, _config, service, toolName, ct))
+                        continue;
                     finalResult = await transientClient.CallToolAsync(toolName, toolArgs, cancellationToken: ct);
 
                     await transientClient.DisposeAsync();

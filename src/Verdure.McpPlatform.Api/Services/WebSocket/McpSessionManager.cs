@@ -1,4 +1,5 @@
-﻿using System.Collections.Concurrent;
+using System.Collections.Concurrent;
+using Microsoft.Extensions.Caching.Memory;
 using Verdure.McpPlatform.Api.Services.ConnectionState;
 using Verdure.McpPlatform.Api.Services.DistributedLock;
 using Verdure.McpPlatform.Application.Services;
@@ -24,12 +25,17 @@ public class McpSessionManager : IAsyncDisposable
     private readonly ConcurrentDictionary<string, ISessionService> _sessions = new();
     private readonly SemaphoreSlim _sessionLock = new(1, 1);
     
+    private readonly IMemoryCache _cache;
+    internal bool IsCoolingDown(string id) => _cache.TryGetValue(("ws-auth", id), out _);
+
     public McpSessionManager(
+        IMemoryCache cache,
         ILoggerFactory loggerFactory,
         IServiceScopeFactory serviceScopeFactory,
         IDistributedLockService lockService,
         IConnectionStateService connectionStateService)
     {
+        _cache = cache;
         _loggerFactory = loggerFactory ?? throw new ArgumentNullException(nameof(loggerFactory));
         _serviceScopeFactory = serviceScopeFactory ?? throw new ArgumentNullException(nameof(serviceScopeFactory));
         _lockService = lockService ?? throw new ArgumentNullException(nameof(lockService));
@@ -123,49 +129,13 @@ public class McpSessionManager : IAsyncDisposable
 
             // Build session configuration with McpServiceConfig lookup
             var mcpServiceEndpoints = new List<McpServiceEndpoint>();
-            foreach (var binding in server.ServiceBindings.Where(b => b.IsActive))
+            foreach (var binding in server.ServiceBindings.Where(b => b.IsActive && b.UserId == server.UserId))
             {
                 var serviceConfig = await configRepository.GetByIdAsync(binding.McpServiceConfigId);
-                if (serviceConfig != null)
+                if (serviceConfig != null && (serviceConfig.IsPublic || serviceConfig.UserId == server.UserId))
                 {
-                    // 🚀 Build selected tools with complete information (name, description, InputSchema)
-                    var selectedTools = new List<SelectedToolInfo>();
-                    
-                    if (binding.SelectedToolNames.Count > 0)
-                    {
-                        // Filter tools by selected names
-                        foreach (var toolName in binding.SelectedToolNames)
-                        {
-                            var tool = serviceConfig.Tools.FirstOrDefault(t => t.Name == toolName);
-                            if (tool != null)
-                            {
-                                selectedTools.Add(new SelectedToolInfo
-                                {
-                                    Name = tool.Name,
-                                    Description = tool.Description,
-                                    InputSchema = tool.InputSchema
-                                });
-                            }
-                        }
-                    }
-
-                    mcpServiceEndpoints.Add(new McpServiceEndpoint
-                    {
-                        BindingId = binding.Id,
-                        ServiceName = serviceConfig.Name,
-                        NodeAddress = serviceConfig.Endpoint,
-                        SelectedTools = selectedTools, // 🚀 Direct tool data binding!
-                        // ✅ Pass authentication configuration from McpServiceConfig
-                        AuthenticationType = serviceConfig.AuthenticationType,
-                        AuthenticationConfig = serviceConfig.AuthenticationConfig,
-                        Protocol = serviceConfig.Protocol
-                    });
-                    
-                    _logger.LogDebug(
-                        "Added service endpoint {ServiceName} with {ToolCount} tools and authentication: {AuthType}",
-                        serviceConfig.Name,
-                        selectedTools.Count,
-                        serviceConfig.AuthenticationType ?? "none");
+                    // Only retain binding identifiers for connection statistics.
+                    mcpServiceEndpoints.Add(new McpServiceEndpoint { BindingId = binding.Id });
                 }
                 else
                 {
@@ -221,6 +191,7 @@ public class McpSessionManager : IAsyncDisposable
             // Subscribe to connection events
             session.OnConnected += async () =>
             {
+                _cache.Remove(("ws-auth", serverId));
                 try
                 {
                     _logger.LogInformation(
@@ -261,9 +232,15 @@ public class McpSessionManager : IAsyncDisposable
             {
                 try
                 {
-                    _logger.LogError(
-                        "Session for server {ServerId} ({ServerName}) failed to connect: {Error}",
-                        serverId, server.Name, errorMessage);
+                    if (session is McpSessionService { RejectedStatus: int status })
+                    {
+                        _cache.Set(("ws-auth", serverId), true, TimeSpan.FromMinutes(15));
+                        _logger.LogWarning("Server {ServerId} WebSocket handshake rejected (HTTP {Status}). Check endpoint credentials. Automatic retry paused for 15 minutes", serverId, status);
+                    }
+                    else
+                    {
+                        _logger.LogError("Session for server {ServerId} failed to connect: {Error}", serverId, errorMessage);
+                    }
 
                     // Update server status to disconnected in database
                     using var failedScope = _serviceScopeFactory.CreateScope();

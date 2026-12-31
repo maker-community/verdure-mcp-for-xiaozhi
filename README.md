@@ -1,17 +1,20 @@
 <div align="center">
-  <img src="./assets/app-logo.png" alt="Verdure MCP Platform Logo" width="200"/>
+  <img src="./src/Verdure.McpPlatform.Api/wwwroot/brand/mark.svg" alt="Verdure MCP Platform Logo" width="200"/>
   
   # Verdure MCP Platform
   
   > 开源的多租户 MCP 服务管理平台，兼容多种 AI 助手并提供统一的 Model Context Protocol 服务配置和管理能力
   
   [![.NET](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet)](https://dotnet.microsoft.com/)
-  [![Blazor](https://img.shields.io/badge/Blazor-WebAssembly-512BD4?logo=blazor)](https://dotnet.microsoft.com/apps/aspnet/web-apps/blazor)
-  [![MudBlazor](https://img.shields.io/badge/MudBlazor-Latest-594AE2)](https://mudblazor.com/)
+  [![Blazor](https://img.shields.io/badge/Blazor-Static%20SSR-512BD4?logo=blazor)](https://dotnet.microsoft.com/apps/aspnet/web-apps/blazor)
   [![License](https://img.shields.io/github/license/maker-community/verdure-mcp-for-xiaozhi)](./LICENSE)
   
   [English README](./README.en.md) · [在线体验](#-在线服务) · [快速开始](#-快速开始) · [视频教程](#-视频教程) · [社区交流](#-社区与支持)
 </div>
+
+绿荫枢纽采用自定义界面，API 同时托管网站。登录使用服务端 OIDC 和 Cookie，外部 API 继续验证 Bearer。参阅[逐页验收及部署](docs/SSR-Verification.md)。
+
+
 
 ---
 
@@ -29,10 +32,18 @@
 - ✅ 无需部署，云端托管
 - ✅ 稳定可靠，持续更新
 
-<div align="center">
-  <img src="./assets/screenshots/verdure-mcp.jpg" alt="Verdure MCP Platform 运行截图" width="800"/>
-  <p><i>平台运行截图</i></p>
-</div>
+![绿荫枢纽 · 本地运行截图](assets/screenshots/ssr-hero.png)
+
+[完整首页](assets/screenshots/ssr-home.jpg) · [手机端](assets/screenshots/ssr-hero-mobile.png) · [深色模式](assets/screenshots/ssr-hero-dark.png) · [逐页验收与权限对照](docs/SSR-Verification.md)
+
+<details>
+<summary>展开查看控制台和设备连接</summary>
+
+![展开查看控制台和设备连接](assets/screenshots/ssr-dashboard.jpg)
+
+![展开查看控制台和设备连接](assets/screenshots/ssr-connections.jpg)
+
+</details>
 
 ---
 
@@ -71,7 +82,7 @@
 
 ## 📖 项目介绍
 
-Verdure MCP Platform 是一个基于 .NET 10 和 Blazor WebAssembly 构建的企业级多租户 SaaS 平台，面向多种 AI 助手提供统一的 Model Context Protocol (MCP) 服务管理与接入能力。
+Verdure MCP Platform 是一个基于 .NET 10 和 Blazor Static SSR 构建的企业级多租户 SaaS 平台，面向多种 AI 助手提供统一的 Model Context Protocol (MCP) 服务管理与接入能力。
 
 **核心功能**：
 - 🔐 多租户身份认证系统（基于 Keycloak OpenID Connect）
@@ -110,8 +121,7 @@ Verdure MCP Platform 是一个基于 .NET 10 和 Blazor WebAssembly 构建的企
 <td width="50%">
 
 ### 🚀 现代化技术栈
-- .NET 10 后端 API + Blazor WebAssembly 前端
-- MudBlazor UI 组件库（Material Design 3）
+- .NET 10 后端 API + Blazor Static SSR 前端
 - .NET Aspire 云原生应用编排
 - Entity Framework Core 10.0 数据访问
 
@@ -133,7 +143,7 @@ verdure-mcp-for-xiaozhi/
 │   ├── Verdure.McpPlatform.AppHost/           # Aspire 应用宿主
 │   ├── Verdure.McpPlatform.ServiceDefaults/   # 共享服务配置
 │   ├── Verdure.McpPlatform.Api/               # Web API 项目
-│   ├── Verdure.McpPlatform.Web/               # Blazor WebAssembly 前端
+│   ├── Verdure.McpPlatform.Web/               # Blazor Static SSR 前端
 │   ├── Verdure.McpPlatform.Domain/            # 领域层
 │   ├── Verdure.McpPlatform.Infrastructure/    # 基础设施层
 │   ├── Verdure.McpPlatform.Application/       # 应用服务层
@@ -287,13 +297,11 @@ dotnet run --project src/Verdure.McpPlatform.AppHost
 # 运行 API
 dotnet run --project src/Verdure.McpPlatform.Api
 
-# 运行 Web 前端
-dotnet run --project src/Verdure.McpPlatform.Web
 ```
 
 5. **访问应用**
-- Web UI: https://localhost:5001
-- API: https://localhost:5000
+- Web UI: http://localhost:5202
+- API: http://localhost:5202
 - Aspire Dashboard: https://localhost:17181
 
 ---
@@ -504,7 +512,6 @@ MCP 是一个开放的 AI 上下文协议标准，它允许 AI 助手通过标�
 感谢以下开源项目和技术：
 
 - [Microsoft .NET](https://dotnet.microsoft.com/) - 强大的跨平台开发框架
-- [MudBlazor](https://mudblazor.com/) - 优秀的 Blazor UI 组件库
 - [Keycloak](https://www.keycloak.org/) - 开源的身份认证和访问管理解决方案
 - [Model Context Protocol](https://modelcontextprotocol.io/) - AI 上下文协议标准
 - [Entity Framework Core](https://docs.microsoft.com/ef/core/) - 现代化的 ORM 框架

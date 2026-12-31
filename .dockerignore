@@ -53,3 +53,10 @@ Thumbs.db
 **/Data/*.db
 **/Data/*.db-shm
 **/Data/*.db-wal
+
+artifacts/
+**/appsettings.Local.json
+**/.env*
+**/*.pem
+**/*.key
+**/*.pfx

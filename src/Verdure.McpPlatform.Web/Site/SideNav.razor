@@ -1,0 +1,26 @@
+@inherits HubPage
+<aside class="sidebar" id="navigation">
+    <small>@T("导航","Navigation")</small>
+    @Entry("/", "consolehome", T("首页","Home"))
+    @Entry("/dashboard", "tools", T("概览","Overview"))
+    @Entry("/support", "heart", T("支持我","Support"))
+    <small>@T("个人中心","Personal center")</small>
+    @Entry("/connections", "globe", T("设备连接","Connections"))
+    @Entry("/mcp-services", "tools", T("MCP 服务","MCP services"))
+    @Entry("/service-bindings", "key", T("工具绑定","Bindings"))
+    @Entry("/settings", "user", T("个人信息","Profile"))
+    @if (Admin)
+    {
+        <small>@T("管理","Management")</small>
+        @Entry("/admin/mcp-services", "settings", T("服务管理","Administration"))
+    }
+    <small>@T("外部链接","External links")</small>
+    <a href="https://mcp.verdure-hiro.cn/"><Glyph Name="globe" />@T("绿荫工具桥","Verdure MCP") ↗</a>
+</aside>
+@code {
+    private RenderFragment Entry(string url, string icon, string text) => @<a href="@url" aria-current="@(CurrentSection(url) ? "page" : null)"><Glyph Name="@icon" />@text</a>;
+    private bool CurrentSection(string url) =>
+        Http.Request.Path.Value?.EndsWith("/service-bindings",StringComparison.OrdinalIgnoreCase) == true
+            ? url == "/service-bindings"
+            : url != "/" && Http.Request.Path.StartsWithSegments(url);
+}

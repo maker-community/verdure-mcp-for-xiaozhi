@@ -1,4 +1,8 @@
-﻿# AGENTS.md
+## 当前分支架构
+
+以 [SSR 迁移验证](docs/SSR-Verification.md) 为准。Web/Site 是 Razor 类库，Api 统一宿主，外部 API 使用 JWT。下文关于 WASM、MudBlazor、客户端登录和独立 Web 发布的说明仅适用于旧版。请从 Api 发布并运行 tests/website.py，使用隔离环境，禁止连接生产设备或复用生产登录密钥。
+
+# AGENTS.md
 
 A dedicated guide for AI coding agents working on the Verdure MCP Platform project.
 

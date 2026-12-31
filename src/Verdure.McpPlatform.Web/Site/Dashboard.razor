@@ -1,0 +1,53 @@
+@page "/dashboard"
+@attribute [Authorize]
+@layout Workspace
+@inherits HubPage
+@inject IWorkspaceQueries Queries
+<PageTitle>@T("概览","Overview") · Verdure Hub</PageTitle>
+<div class="pagehead">
+    <h1>@T("概览","Overview")</h1>
+    <a class="btn primary" href="/connections/create">＋ @T("新建连接","New connection")</a>
+</div>
+@if (Data is null)
+{
+    <p role="alert" class="error">@T("无法读取概览，请刷新重试。","Could not load your overview. Please retry.")</p>
+}
+else
+{
+    <div class="grid cards metrics">
+        <article><HubIcon Route="/connections" />@T("设备连接","Connections")<strong class="metric">@Data.Connections</strong><a class="link" href="/connections">@T("管理连接","Manage connections") →</a></article>
+        <article><HubIcon Route="/service-bindings" />@T("服务绑定","Bindings")<strong class="metric">@Data.Bindings</strong><a class="link" href="/service-bindings">@T("查看绑定","View bindings") →</a></article>
+        <article><HubIcon Route="active" />@T("已启用绑定","Active bindings")<strong class="metric">@Data.Active</strong><a class="link" href="/service-bindings?sort=status&amp;order=desc">@T("按状态查看","View by status") →</a></article>
+        <article><HubIcon Route="idle" />@T("未启用绑定","Inactive bindings")<strong class="metric">@(Data.Bindings - Data.Active)</strong><a class="link" href="/service-bindings?sort=status&amp;order=asc">@T("按状态查看","View by status") →</a></article>
+    </div>
+    <h2>@T("快速操作","Quick actions")</h2>
+    <div class="actions cards">
+        <a class="btn" href="/connections/create">@T("添加 AI 连接","Add AI connection")</a>
+        <a class="btn" href="/service-bindings/create">@T("新建绑定","New binding")</a>
+        <a class="btn" href="/mcp-services/create">@T("添加服务","Add service")</a>
+        <a class="btn" href="/connections">@T("查看所有连接","View all connections")</a>
+    </div>
+    <h2>@T("最近的 AI 连接","Recent AI connections")</h2>
+    @if (Data.Recent.Count == 0)
+    {
+        <article><p>@T("还没有连接。先添加小智或涂鸦设备，再选择要使用的工具。","Add your first Xiaozhi or Tuya connection, then choose tools.")</p></article>
+    }
+    <section class="recent">
+    @foreach (var row in Data.Recent)
+    {
+        <div class="line">
+            <a href="/connections/@row.Id/service-bindings">@row.Name · @row.BindingCount @T("个绑定","bindings")</a>
+            <span class="tag" data-live="@(row.Enabled && row.Online ? "yes" : "no")">@row.Type · @(row.Enabled ? (row.Online ? T("在线","Online") : T("离线","Offline")) : T("已停用","Disabled"))</span>
+            <span>@T("最近连接","Last connected") <LocalTime Value="row.LastConnectedAt" /></span>
+        </div>
+    }
+    </section>
+}
+@code {
+    private Summary? Data;
+    protected override async Task OnInitializedAsync()
+    {
+        try { Data = await Queries.SummaryAsync(Subject, Http.RequestAborted); }
+        catch (System.Data.Common.DbException) { Http.Response.StatusCode = 503; }
+    }
+}

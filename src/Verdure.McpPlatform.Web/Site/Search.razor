@@ -1,0 +1,38 @@
+@inherits HubPage
+<form class="actions search" method="get" role="search">
+    @foreach (var pair in Http.Request.Query.Where(p => p.Key is "tab" or "connectionId" or "publicServiceId" or "serviceId"))
+    {
+        <input type="hidden" name="@pair.Key" value="@pair.Value" />
+    }
+    <input type="search" name="q" value="@Query("q")" maxlength="120" placeholder="@T("搜索名称或描述","Search name or description")" aria-label="@T("搜索","Search")" />
+    <select name="sort" aria-label="@T("排序依据","Sort by")">
+        <option value="created">@T("创建时间","Created")</option>
+        <option value="name" selected="@(Query("sort") == "name")">@T("名称","Name")</option>
+        @if (Devices || Bindings)
+        {
+            <option value="status" selected="@(Query("sort") == "status")">@T("状态","Status")</option>
+        }
+        @if (Devices)
+        {
+            <option value="address" selected="@(Query("sort") == "address")">@T("地址","Address")</option>
+        }
+        else if (!Bindings)
+        {
+            <option value="updated" selected="@(Query("sort") == "updated")">@T("更新时间","Updated")</option>
+        }
+    </select>
+    <select name="order" aria-label="@T("排序方向","Order")">
+        <option value="desc">@T("降序","Descending")</option>
+        <option value="asc" selected="@(Query("order") == "asc")">@T("升序","Ascending")</option>
+    </select>
+    <button>@T("搜索","Search")</button>
+    <a class="link" href="@Reset">@T("重置","Reset")</a>
+</form>
+
+@code {
+    private bool Devices => Http.Request.Path == "/connections" ||
+        (Http.Request.Path == "/service-bindings/create" && Query("connectionId").Length == 0);
+    private bool Bindings => Http.Request.Path.Value!.EndsWith("/service-bindings", StringComparison.OrdinalIgnoreCase);
+    private string Reset => Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(Http.Request.Path,
+        Http.Request.Query.Where(p => p.Key is "tab" or "connectionId" or "publicServiceId" or "serviceId"));
+}

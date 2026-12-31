@@ -1,0 +1,10 @@
+@page "/action-error"
+@attribute [Authorize]
+@layout Workspace
+@inherits HubPage
+<PageTitle>@T("操作未完成","Action failed")</PageTitle>
+<h1>@T("操作未完成","Action failed")</h1>
+<p role="alert" class="error">@(Query("reason") == "input"
+    ? T("请检查必填项、地址格式和凭据，至少选择一项工具。","Check required fields, endpoint and credentials. Select at least one tool when binding.")
+    : T("服务暂时不可用或记录已变化。请返回列表检查，再重试。","The service is unavailable or the record changed. Check its status before retrying."))</p>
+<a class="link" href="/dashboard">@T("返回概览","Back to overview")</a>

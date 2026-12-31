@@ -1,0 +1,5 @@
+@page "/admin/mcp-services"
+@attribute [Authorize(Policy = "AdminOnly")]
+@layout Workspace
+@inherits HubPage
+<ServiceList Manage />

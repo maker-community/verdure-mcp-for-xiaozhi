@@ -56,21 +56,6 @@ internal static class AuthenticationExtensions
             validIssuers.Add(keycloakIssuer);
         }
 
-        // Log authentication configuration for debugging
-        var logger = services.BuildServiceProvider().GetRequiredService<ILogger<Program>>();
-        logger.LogInformation("=== Keycloak Authentication Configuration ===");
-        logger.LogInformation("Authority: {Authority}", issuer);
-        logger.LogInformation("Realm: {Realm}", oidcSettings.Realm);
-        logger.LogInformation("ClientId: {ClientId}", oidcSettings.ClientId);
-        logger.LogInformation("Audience: {Audience}", oidcSettings.Audience ?? "(not set)");
-        logger.LogInformation("RequireHttpsMetadata: {RequireHttps}", oidcSettings.RequireHttpsMetadata);
-        logger.LogInformation("Valid Issuers ({Count}):", validIssuers.Count);
-        for (int i = 0; i < validIssuers.Count; i++)
-        {
-            logger.LogInformation("  [{Index}] {Issuer}", i, validIssuers[i]);
-        }
-        logger.LogInformation("============================================");
-
         // Add JWT Bearer Authentication
         services.AddAuthentication(options =>
         {
@@ -104,34 +89,6 @@ internal static class AuthenticationExtensions
                 OnTokenValidated = context =>
                 {
                     return MapKeycloakRolesToStandardRoles(context, oidcSettings.ClientId);
-                },
-                OnAuthenticationFailed = async context =>
-                {
-                    var logger = context.HttpContext.RequestServices
-                        .GetRequiredService<ILogger<Program>>();
-                    
-                    // 尝试解析 token 中的 issuer
-                    var tokenIssuer = "Unknown";
-                    try
-                    {
-                        var token = context.Request.Headers.Authorization.ToString().Replace("Bearer ", "");
-                        if (!string.IsNullOrEmpty(token))
-                        {
-                            // 简单解析 JWT payload (不验证签名)
-                            var parts = token.Split('.');
-                            if (parts.Length >= 2)
-                            {
-                                var payload = System.Text.Encoding.UTF8.GetString(
-                                    Convert.FromBase64String(parts[1].PadRight(parts[1].Length + (4 - parts[1].Length % 4) % 4, '=')));
-                                var json = JsonDocument.Parse(payload);
-                                if (json.RootElement.TryGetProperty("iss", out var iss))
-                                {
-                                    tokenIssuer = iss.GetString() ?? "Unknown";
-                                }
-                            }
-                        }
-                    }
-                    catch { /* Ignore parsing errors */ }
                 },
                 OnChallenge = context =>
                 {
@@ -179,6 +136,12 @@ internal static class AuthenticationExtensions
         var logger = context.HttpContext.RequestServices
             .GetRequiredService<ILogger<Program>>();
 
+        MapRoles(identity, clientId, logger);
+        return Task.CompletedTask;
+    }
+
+    internal static void MapRoles(ClaimsIdentity identity, string clientId, ILogger logger)
+    {
         try
         {
             // Extract resource_access claim
@@ -187,7 +150,7 @@ internal static class AuthenticationExtensions
             if (string.IsNullOrEmpty(resourceAccessClaim))
             {
                 logger.LogDebug("No resource_access claim found in token");
-                return Task.CompletedTask;
+                return;
             }
 
             // Parse resource_access JSON
@@ -285,7 +248,7 @@ internal static class AuthenticationExtensions
                 "Unexpected error during role mapping");
         }
 
-        return Task.CompletedTask;
+        return;
     }
 
     /// <summary>

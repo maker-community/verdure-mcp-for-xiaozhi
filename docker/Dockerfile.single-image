@@ -1,5 +1,5 @@
 # Verdure MCP Platform - Single Image Dockerfile
-# This Dockerfile builds a single image containing both the API and Blazor WebAssembly frontend
+# This Dockerfile builds a single image containing both the API and Blazor Static SSR frontend
 # Optimized for minimal image size using Alpine Linux
 
 # Stage 1: Base runtime image (Alpine for minimal size)
@@ -9,11 +9,9 @@ EXPOSE 5241
 
 # Install required tools for Alpine Linux:
 # - curl: for health checks
-# - brotli: for Brotli compression (.br files)
-# - gzip: for Gzip compression (.gz files)
 # - icu-libs: for globalization support (.NET requires ICU)
 # - tzdata: for timezone support
-RUN apk add --no-cache curl brotli gzip icu-libs tzdata
+RUN apk add --no-cache curl icu-libs tzdata
 
 # Stage 2: Build image
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
@@ -43,7 +41,7 @@ COPY ["src/Verdure.McpPlatform.ServiceDefaults/Verdure.McpPlatform.ServiceDefaul
 RUN dotnet restore "src/Verdure.McpPlatform.Api/Verdure.McpPlatform.Api.csproj"
 
 # Copy all source code
-COPY . .
+COPY src/ src/
 
 # Build the solution
 # Building API project will automatically build Web project as well (due to project reference)
@@ -86,6 +84,5 @@ ENV DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=false
 HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
     CMD curl -f http://localhost:5241/api/health || exit 1
 
-# Entry point - use custom script to handle mounted config files
+# Run the API and Razor pages together
 ENTRYPOINT ["/entrypoint.sh"]
-

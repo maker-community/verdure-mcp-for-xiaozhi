@@ -61,7 +61,7 @@ public class McpServiceConfigService : IMcpServiceConfigService
             return null;
         }
 
-        return MapToDto(config);
+        return config.UserId == userId ? MapToDto(config) : MapToPublicDto(config, new());
     }
 
     public async Task<IEnumerable<McpServiceConfigDto>> GetByUserAsync(string userId)

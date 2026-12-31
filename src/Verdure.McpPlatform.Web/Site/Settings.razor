@@ -1,0 +1,60 @@
+@using Microsoft.Extensions.Caching.Memory
+@inject IMemoryCache Reports
+@page "/settings"
+@attribute [Authorize]
+@layout Workspace
+@inherits HubPage
+<PageTitle>@T("个人中心","My account") · Verdure Hub</PageTitle>
+<div class="pagehead"><h1>@T("个人中心","My account")</h1><SignOutButton /></div>
+<article>
+    <div class="eyebrow">@T("账户信息","Account information")</div>
+    <div class="line"><h2>@Principal.Identity?.Name</h2>
+        <span class="tag">@(Admin ? T("管理员","Administrator") : Principal.IsInRole("User") ? T("普通用户","User") : T("已登录","Signed in"))</span>
+    </div>
+    <p>@Principal.FindFirst("email")?.Value</p>
+    <div class="line"><span>@T("语言","Language")</span>@T("简体中文","English")</div>
+    <div class="line"><span>@T("主题","Theme")</span>@(Theme switch { "dark" => T("深色","Dark"), "light" => T("浅色","Light"), _ => T("跟随系统","System") })</div>
+    <p>@T("在顶部切换语言和主题。账号资料与密码由 Keycloak 管理。","Use the header to change language and theme. Keycloak manages your profile and password.")</p>
+</article>
+<article>
+    <h2>@T("我的工作区","My workspace")</h2>
+    <div class="actions cards">
+        <a class="btn" href="/connections">@T("设备连接","Connections")</a>
+        <a class="btn" href="/mcp-services">@T("我的服务","My services")</a>
+        <a class="btn" href="/service-bindings">@T("工具绑定","Bindings")</a>
+        <a class="btn primary" href="/support">@T("支持我","Support the project")</a>
+    </div>
+</article>
+<article>
+    <h2>@T("关于绿荫枢纽","About Verdure Hub")</h2>
+    <div class="line"><span>Verdure MCP Platform</span><span>v@(typeof(HubApp).Assembly.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0])</span></div>
+    <div class="actions"><a class="link" href="@Repo">@T("项目源码","Source code") ↗</a>
+        <a class="link" href="@(Repo + "/issues")">@T("反馈问题","Report an issue") ↗</a></div>
+</article>
+@if (Admin)
+{
+    <h2>@T("管理员操作","Administration")</h2>
+    <PostAction Operation="admin-sync-all" Confirm Text="@T("同步全部工具","Sync all tools")" />
+    @if (Query("sync") == "latest")
+    {
+        @if (Reports.Get<ToolSyncReport>(ToolSyncReport.Key(Subject)) is { } report)
+        {
+            <article class="cards" data-sync-report>
+                <h3>@T("最近一次同步","Latest sync")</h3>
+                <p role="status">@T("成功","Successful") @report.Success · @T("失败","Failed") @report.Failed</p>
+                @if (report.Names.Length > 0)
+                {
+                    <p>@T("以下服务同步失败，请检查配置后重试。","Check these services and retry.")</p>
+                    <ul>
+                        @foreach (var name in report.Names) { <li>@name</li> }
+                    </ul>
+                    <a class="link" href="/admin/mcp-services">@T("返回服务管理","Manage services") →</a>
+                }
+            </article>
+        }
+        else
+        {
+            <p role="status">@T("同步结果已过期或暂不可用。","The sync report has expired or is unavailable.")</p>
+        }
+    }
+}

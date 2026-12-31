@@ -1,0 +1,66 @@
+@inherits HubPage
+@inject IMcpServiceConfigService Service
+<PageTitle>@Title · Verdure Hub</PageTitle>
+<div class="pagehead"><h1>@Title</h1>
+    @if (!Manage) { <a class="btn primary" href="/mcp-services/create">＋ @T("添加服务","New service")</a> }
+    else { <PostAction Operation="admin-sync-all" Confirm Text="@T("同步全部工具","Sync all tools")" /> }
+</div>
+@if (!Manage)
+{
+    <nav class="actions tabs">
+        <a href="/mcp-services" aria-current="@(!Shared ? "page" : null)">@T("我的服务","My services")</a>
+        <a href="/mcp-services?tab=public" aria-current="@(Shared ? "page" : null)">@T("公开服务","Public catalog")</a>
+    </nav>
+}
+<Search />
+@if (!Data.Items.Any()) { <p class="hint">@T("没有找到服务","No services found")</p> }
+<div class="grid cards directory">
+    @foreach (var row in Data.Items)
+    {
+        <article>
+            <div class="line"><small>@row.Protocol</small><span class="tag" data-live="@(row.IsPublic ? "yes" : "no")">@(row.IsPublic ? T("公开","Public") : T("私有","Private"))</span></div>
+            <h2>@row.Name</h2><p>@row.Description</p>
+            <div class="line">
+                <span>@T("工具","Tools") · @row.Tools.Count</span>
+                <span>@(row.Creator?.DisplayName ?? row.Creator?.UserName)</span>
+                <LocalTime Value="row.CreatedAt" />
+            </div>
+            <div class="actions">
+                @if (Manage)
+                {
+                    <PostAction Operation="admin-sync" Id="@row.Id" Text="@T("同步工具","Sync tools")" />
+                    <PostAction Operation="@(row.IsPublic ? "admin-private" : "admin-public")" Id="@row.Id" Confirm
+                        Text="@(row.IsPublic ? T("设为私有","Make private") : T("设为公开","Publish"))" />
+                }
+                else
+                {
+                    <a class="btn" href="/mcp-services/@row.Id">@T("详情","Details")</a>
+                    @if (Shared)
+                    {
+                        <a class="btn" href="/service-bindings/create?publicServiceId=@row.Id">@T("绑定","Bind")</a>
+                    }
+                    else
+                    {
+                        <PostAction Operation="sync" Id="@row.Id" Text="@T("同步工具","Sync tools")" />
+                        <a class="btn" href="/mcp-services/edit/@row.Id">@T("编辑","Edit")</a>
+                        <PostAction Operation="remove-service" Id="@row.Id" Confirm Text="@T("删除","Delete")" />
+                    }
+                }
+            </div>
+        </article>
+    }
+</div>
+<Pager Pages="Data.TotalPages" />
+@code {
+    [Parameter] public bool Manage { get; set; }
+    private string Title => Manage ? T("服务管理","Administration") : T("MCP 服务","MCP services");
+    private bool Shared => Query("tab") == "public";
+    private PagedResult<McpServiceConfigDto> Data = PagedResult<McpServiceConfigDto>.Empty();
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Manage && !Admin) throw new UnauthorizedAccessException();
+        Data = Manage ? await Service.GetAllServicesForAdminAsync(Paging)
+            : Shared ? await Service.GetPublicServicesPagedAsync(Paging)
+            : await Service.GetByUserPagedAsync(Subject, Paging);
+    }
+}

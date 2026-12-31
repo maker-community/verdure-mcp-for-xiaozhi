@@ -12,8 +12,8 @@ var postgres = builder.AddPostgres("postgres")
 var mcpDb = postgres.AddDatabase("mcpdb");
 var identityDb = postgres.AddDatabase("identitydb");
 
-// Add API service (now includes Blazor WebAssembly static files)
-// The API project references the Web project, so Blazor WASM will be served from the API
+// Add API service (now includes Blazor Static SSR)
+// The API project references the Web project, so Razor components will be served from the API
 builder.AddProject<Projects.Verdure_McpPlatform_Api>("api")
     .WithReference(mcpDb)
     .WithReference(identityDb)

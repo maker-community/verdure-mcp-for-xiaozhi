@@ -1,0 +1,83 @@
+@page "/mcp-services/create"
+@page "/mcp-services/edit/{Id}"
+@attribute [Authorize]
+@layout Workspace
+@inherits HubPage
+@inject IMcpServiceConfigService Service
+<PageTitle>@Title · Verdure Hub</PageTitle>
+@if (Id != null && Item?.UserId != Subject) { <MissingItem /> }
+else
+{
+    <div class="pagehead"><h1>@Title</h1><a href="/mcp-services">← @T("服务列表","Services")</a></div>
+    <form class="panel" method="post" action="/actions/service">
+        <AntiforgeryToken />
+        <input type="hidden" name="id" value="@Id" />
+        <h2>@T("基本信息","Basic information")</h2>
+        <label>@T("服务名称","Service name")<input name="name" required maxlength="100" value="@Item?.Name" /></label>
+        <label>@T("服务地址","Endpoint")
+            <input name="endpoint" type="password" autocomplete="new-password" required="@(Id == null)" placeholder="https://…" />
+        </label>
+        @if (Id != null)
+        {
+            <p class="hint">@T("地址留空保留原值。更换地址时须重新设置或清除认证。","Leave the endpoint blank to keep it. Replace or clear credentials when changing the destination.")</p>
+        }
+        <label>@T("通信协议","Transport")
+            <select name="protocol">
+                <option value="sse" selected="@(Item?.Protocol == "sse")">SSE</option>
+                <option value="streamable-http" selected="@(Item?.Protocol == "streamable-http")">Streamable HTTP</option>
+            </select>
+        </label>
+        <h2>@T("认证","Authentication")</h2>
+        <label>@T("认证方式","Authentication")
+            <select name="auth" data-toggle>
+                @if (Id != null) { <option value="keep">@T("保留原配置","Keep existing") · @(Item?.AuthenticationType ?? T("无","None"))</option> }
+                <option value="none">@(Id == null ? T("无","None") : T("明确清除凭据","Remove credentials"))</option>
+                <option value="basic">Basic</option><option value="bearer">Bearer</option>
+                <option value="apikey">API Key</option><option value="oauth2">OAuth 2.0</option>
+            </select>
+        </label>
+        <fieldset data-mode="basic">
+            <legend>Basic</legend>
+            <label>@T("用户名","Username")<input name="username" autocomplete="off" /></label>
+            <label>@T("密码","Password")<input type="password" name="password" autocomplete="new-password" /></label>
+        </fieldset>
+        <fieldset data-mode="bearer">
+            <legend>Bearer</legend>
+            <label>@T("请求头名称","Header name")<input name="bearerHeader" value="Authorization" /></label>
+            <label>Token<input type="password" name="token" autocomplete="new-password" /></label>
+        </fieldset>
+        <fieldset data-mode="apikey">
+            <legend>API Key</legend>
+            <label>@T("请求头名称","Header name")<input name="keyHeader" value="X-API-Key" /></label>
+            <label>@T("前缀","Prefix")<input name="prefix" /></label>
+            <label>API Key<input type="password" name="key" autocomplete="new-password" /></label>
+        </fieldset>
+        <fieldset data-mode="oauth2">
+            <legend>OAuth 2.0</legend>
+            <label>Client ID<input name="clientId" /></label>
+            <label>Client Secret<input name="clientSecret" type="password" autocomplete="new-password" /></label>
+            <label>@T("授权模式","Grant type")<select name="grant">
+                <option>authorization_code</option><option>client_credentials</option></select></label>
+            <label>@T("授权地址","Authorization endpoint")<input type="url" name="authorizationEndpoint" /></label>
+            <label>@T("令牌地址","Token endpoint")<input type="url" name="tokenEndpoint" /></label>
+            <label>@T("回调地址","Redirect URI")<input type="url" name="redirect" /></label>
+            <label>@T("权限范围","Scope")<input name="scope" /></label>
+            <label><input type="checkbox" name="pkce" checked /> PKCE</label>
+            <label>Access Token<input type="password" name="accessToken" autocomplete="new-password" /></label>
+            <label>Refresh Token<input type="password" name="refreshToken" autocomplete="new-password" /></label>
+        </fieldset>
+        <label>@T("描述","Description")<textarea name="description" maxlength="1000">@Item?.Description</textarea></label>
+        <div class="actions"><button class="primary">@T("保存服务","Save service")</button><a href="/mcp-services">@T("取消","Cancel")</a></div>
+    </form>
+}
+@code {
+    [Parameter] public string? Id { get; set; }
+    private string Title => Id == null ? T("添加服务","New service") : T("编辑服务","Edit service");
+    private McpServiceConfigDto? Item;
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Id == null) return;
+        Item = await Service.GetByIdAsync(Id, Subject);
+        if (Item?.UserId != Subject) Missing();
+    }
+}
